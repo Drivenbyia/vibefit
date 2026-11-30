@@ -64,10 +64,13 @@ export const TDEE_MAX_PLAUSIBLE_KCAL = 4000;
 export const SCALE_RESOLUTIONS = [0.1, 0.5, 1];
 export const DEFAULT_SCALE_RESOLUTION = 0.5;
 // Au-delà de ±300 kcal (intervalle à 95 %), la tendance n'est pas lisible :
-// la fenêtre s'allonge (21 puis 28 jours) et aucune recalibration n'est proposée.
+// aucune recalibration n'est proposée. La fenêtre s'allonge (21 puis 28 jours)
+// dès que les données le permettent, lisible ou non (décision du 2026-11-30).
 export const TREND_MAX_CI95_KCAL = 300;
 export const TREND_WINDOW_SIZES = [14, 21, 28];
-// Rupture : coupure, début de calibration ou jour atypique (jeûne, resto).
+// Rupture : coupure ou début de calibration. Un jour atypique n'en est plus
+// une depuis le 2026-11-30 (repas social tous les 5-6 jours : aucun
+// allongement n'était jamais possible).
 // L'allongement de la fenêtre ne remonte ni sur une rupture ni sur les
 // N jours qui la SUIVENT (glycogène et eau qui se reconstituent : le 24/10,
 // un jeûne en début de fenêtre a fabriqué +0,49 kg/sem et un TDEE de 1375).

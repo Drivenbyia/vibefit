@@ -13,12 +13,18 @@ import { slopeWithError, tdeeCi95, isReadable, sanitizeScaleResolution, projectR
 import { TREND_WINDOW_SIZES, TDEE_RUPTURE_MARGIN_DAYS } from '../constants/config.js';
 
 const SMOOTHING_WINDOW = 7;
-const HISTORY_SCAN_DAYS = 30;  // horizon de scan pour la fenêtre glissante
+// Horizon de scan : la fenêtre la plus longue (28 j), plus la marge de rupture
+// (3 j) qui la précède, plus quelques jours de jeu si la fin de fenêtre n'est
+// pas aujourd'hui. À 30 j, une fenêtre finie 11 jours plus tôt ne pouvait plus
+// s'allonger et la boucle s'arrêtait sans le dire (rapport du 30/11).
+const HISTORY_SCAN_DAYS = 35;
 const WINDOW_SIZE = 14;        // taille cible de la sous-fenêtre TDEE
 const MIN_OVERLAP_DAYS = 10;   // jours poids ET apport requis sur la fenêtre
 // 4 jours d'ancienneté coûtent 1 point de qualité : à densité comparable,
 // une fenêtre récente l'emporte sur une fenêtre dense mais périmée.
 const RECENCY_PENALTY_PER_DAY = 0.25;
+// Ancienneté maximale d'une fenêtre « récente » (voir findBestWindow).
+const RECENT_MAX_AGE_DAYS = 3;
 
 const round2 = (v) => parseFloat(v.toFixed(2));
 
@@ -184,9 +190,23 @@ function windowQualityScore(window) {
 }
 
 /**
- * Moteur de fenêtre glissante : évalue chaque sous-fenêtre de WINDOW_SIZE jours
- * et retourne les indices de la meilleure, score = recouvrement − pénalité d'âge.
- * En cas d'égalité, la fenêtre la plus récente est retenue.
+ * Moteur de fenêtre glissante : retourne les indices de la sous-fenêtre de
+ * WINDOW_SIZE jours retenue.
+ *
+ * Score = recouvrement − pénalité d'âge ; la plus récente en cas d'égalité.
+ *
+ * Ancrage sur le présent (décision du 2026-11-30) : seules concourent d'abord
+ * les fenêtres finies depuis RECENT_MAX_AGE_DAYS jours au plus et qui
+ * réunissent MIN_OVERLAP_DAYS jours croisés. Ce sont l'allongement (21, 28 j)
+ * et ses jours supplémentaires qui compensent les trous, pas un recul dans le
+ * temps. Sans cette borne, la pénalité d'âge (0,25 par jour) pesait moins
+ * qu'un jour manquant : 3 pesées oubliées sur les 14 derniers jours
+ * suffisaient à servir une fenêtre vieille de 11 jours. La tolérance de
+ * quelques jours garde la fenêtre finie hier quand aujourd'hui n'est pas
+ * encore saisi.
+ *
+ * Aucune fenêtre récente assez saisie : repli sur le meilleur score de tout
+ * l'horizon, dont l'ancienneté est exposée par `windowAgeDays`.
  * Dégradation gracieuse si l'historique total est inférieur à WINDOW_SIZE.
  */
 function findBestWindow(entries) {
@@ -196,31 +216,34 @@ function findBestWindow(entries) {
     return { startIdx: 0, endIdx: n - 1, size: n };
   }
 
-  let bestScore = -Infinity;
-  let bestStart = n - WINDOW_SIZE; // défaut : fenêtre la plus récente
-  let found = false;
+  // Une fenêtre qui contient un jour exclu chevauche une coupure : sa pente
+  // relierait deux périodes que rien ne relie. Elle n'est pas candidate.
+  const isCandidate = (start) => !entries.slice(start, start + WINDOW_SIZE).some((e) => e.excluded);
 
-  for (let start = 0; start <= n - WINDOW_SIZE; start++) {
-    const endIdx = start + WINDOW_SIZE - 1;
-    // Une fenêtre qui contient un jour exclu chevauche une coupure : sa pente
-    // relierait deux périodes que rien ne relie. Elle n'est pas candidate.
-    if (entries.slice(start, start + WINDOW_SIZE).some((e) => e.excluded)) continue;
-    found = true;
-    const overlap = windowQualityScore(entries.slice(start, start + WINDOW_SIZE));
-    const score = overlap - (n - 1 - endIdx) * RECENCY_PENALTY_PER_DAY;
-    // >= pour que la fenêtre la plus récente l'emporte en cas d'égalité
-    if (score >= bestScore) {
-      bestScore = score;
-      bestStart = start;
+  // Meilleur score parmi les candidates qui passent `accept`. `>=` : la plus
+  // récente l'emporte en cas d'égalité.
+  const pick = (accept) => {
+    let best = null;
+    for (let start = 0; start <= n - WINDOW_SIZE; start++) {
+      if (!isCandidate(start)) continue;
+      const age = n - WINDOW_SIZE - start;
+      const overlap = windowQualityScore(entries.slice(start, start + WINDOW_SIZE));
+      if (!accept(age, overlap)) continue;
+      const score = overlap - age * RECENCY_PENALTY_PER_DAY;
+      if (best === null || score >= best.score) best = { start, score };
     }
-  }
+    return best;
+  };
+
+  const chosen = pick((age, overlap) => age <= RECENT_MAX_AGE_DAYS && overlap >= MIN_OVERLAP_DAYS)
+    ?? pick(() => true);
 
   // Aucune fenêtre complète hors coupure (reprise de moins de 14 jours) :
   // pas de fenêtre du tout, plutôt qu'une fenêtre tronquée qui publierait un
   // TDEE sur 3 jours.
-  if (!found) return null;
+  if (!chosen) return null;
 
-  return { startIdx: bestStart, endIdx: bestStart + WINDOW_SIZE - 1, size: WINDOW_SIZE };
+  return { startIdx: chosen.start, endIdx: chosen.start + WINDOW_SIZE - 1, size: WINDOW_SIZE };
 }
 
 /** Poids et apport valides (bornes de plausibilité) d'un jour, ou null. */
@@ -426,21 +449,28 @@ export function extractSignals(data) {
     };
   };
 
-  // Fenêtre retenue : 14 jours ; si la tendance n'y est pas lisible, on
-  // remonte le début à 21 puis 28 jours, même fin, tant que la fenêtre
-  // allongée reste hors coupure (et après le début de calibration) et
-  // suffisamment saisie. Faute de mieux, la plus longue tentée reste.
+  // Fenêtre retenue : 14 jours, puis le début remonte à 21 et 28 jours, même
+  // fin, tant que les données le permettent — que la tendance soit déjà
+  // lisible ou non (décision du 2026-11-30) : 28 jours donnent la lecture la
+  // plus stable. S'arrête à la première fenêtre insuffisamment saisie ; la
+  // plus longue acceptée reste.
   //
-  // Deux garde-fous (décision du 2026-11-14) :
+  // Garde-fous (décisions du 2026-11-14 et du 2026-11-30) :
   //   - RUPTURE : la partie AJOUTÉE, plus les TDEE_RUPTURE_MARGIN_DAYS jours
-  //     qui la précèdent, ne contient ni coupure, ni jour d'avant calibration,
-  //     ni jour atypique. Un début de fenêtre posé juste après un jeûne ou une
-  //     reprise mesure le remplissage du glycogène, pas le bilan.
+  //     qui la précèdent, ne contient ni coupure ni jour d'avant calibration.
+  //     Une fenêtre posée juste après une reprise mesure le remplissage du
+  //     glycogène, pas le bilan (jeûne du 24/10 : 1 375 kcal).
+  //     Un jour ATYPIQUE n'est plus une rupture : avec un repas social tous
+  //     les 5-6 jours, aucun allongement n'était jamais possible, et sur la
+  //     série réelle les pesées qui suivent ces repas ne montrent aucun pic à
+  //     la résolution de la balance. Son apport et ses pesées comptent.
+  //   - HORIZON : une fenêtre ancienne dont l'allongement sortirait du scan
+  //     est signalée, plus jamais arrêtée en silence.
   //   - PLAUSIBILITÉ : une fenêtre allongée dont le TDEE est incohérent est
-  //     refusée quand la plus courte ne l'était pas. Filet de sécurité qui
-  //     marche même sans jour atypique coché.
-  // Refusé ⇒ la fenêtre courte reste, avec son intervalle large : « lecture
-  // provisoire », jamais « mesure incohérente » par la faute de l'allongement.
+  //     refusée quand la plus courte ne l'était pas.
+  // Refusé ⇒ la fenêtre plus courte reste, avec son intervalle : « lecture
+  // provisoire » si elle est illisible, jamais « mesure incohérente » par la
+  // faute de l'allongement.
   const isImplausible = (e) => {
     if (e.avgIntake === null || e.slope === null) return false;
     const tdee = Math.round(e.avgIntake - e.slope * KCAL_PER_KG);
@@ -448,14 +478,17 @@ export function extractSignals(data) {
   };
   let est = best ? estimate(startIdx, endIdx) : null;
   let extensionBlocked = null;
-  if (est && !isReadable(est.ci95)) {
+  if (est) {
     for (const len of TREND_WINDOW_SIZES.filter((l) => l > est.size)) {
       const s0 = endIdx - len + 1;
-      if (s0 < 0) break;
-      const added = entries.slice(Math.max(0, s0 - TDEE_RUPTURE_MARGIN_DAYS), est.start);
-      const rupture = added.findLast((e) => e.excluded || e.atypical);
+      if (s0 - TDEE_RUPTURE_MARGIN_DAYS < 0) {
+        extensionBlocked = { reason: 'horizon', date: null };
+        break;
+      }
+      const added = entries.slice(s0 - TDEE_RUPTURE_MARGIN_DAYS, est.start);
+      const rupture = added.findLast((e) => e.excluded);
       if (rupture) {
-        extensionBlocked = { reason: rupture.atypical ? 'atypical' : 'cut', date: rupture.date };
+        extensionBlocked = { reason: 'cut', date: rupture.date };
         break;
       }
       const longer = estimate(s0, endIdx);
@@ -465,7 +498,6 @@ export function extractSignals(data) {
         break;
       }
       est = longer;
-      if (isReadable(est.ci95)) break;
     }
   }
 

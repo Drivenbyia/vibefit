@@ -1895,3 +1895,24 @@ rapport contre les instructions du coach, trois défauts de l'export :
   rapport, avec leurs dates.
 Vérification : `npm run lint` ✅ · `npm test` **434/434**.
 Reste ouvert : objectif de pas encore affiché dans l'UI pendant la phase.
+
+## Session 2026-11-30 — Fenêtre TDEE bloquée sur une fenêtre ancienne
+Rapport du 30/11 : fenêtre 06/11 → 19/11 « vieille de 11 j », ±543. Sondage
+d'abord, sans modification. Reproduit à l'identique sur la série saisie
+depuis le rapport. Cause réelle différente de l'hypothèse de départ : ce ne
+sont pas les jours atypiques qui gelaient ce rapport, mais (1) 3 pesées
+absentes (20, 22, 26/11) + le 30/11 non saisi, qui donnaient l'avantage à la
+fenêtre ancienne (pénalité d'âge 0,25 < un jour manquant), puis (2) un
+allongement qui sortait de l'horizon de 30 j et s'arrêtait en silence. Le
+14/11 coché aurait ensuite bloqué l'allongement de la fenêtre récente.
+Options chiffrées sur la série réelle (A masquer J..J+3, A' J+1..J+3, B 28 j) :
+masquer n'atteint jamais ±300. Arbitré par le développeur : « B b ».
+- `findBestWindow` : ancrage ≤ 3 j (`RECENT_MAX_AGE_DAYS`), ≥ 10 j croisés.
+  Première version (fenêtre la plus récente stricte) cassait 9 tests : elle
+  finissait sur un aujourd'hui vide au lieu d'hier ; d'où la tolérance.
+- Allongement toujours tenté jusqu'à 28 j ; atypique retiré des ruptures ;
+  horizon 35 j et cause `horizon`.
+- 5 tests existants réécrits pour la nouvelle règle (aucun supprimé) ;
+  `atypicalWindow.test.js` : 7 tests sur la série réelle du 30/11.
+Résultat : 02/11 → 29/11, 28 j, ~2 407 kcal (±197), −0,5 kg/sem, 1 857 kcal.
+Vérification : `npm run lint` ✅ · `npm test` **441/441** · `vite build` ✅.
