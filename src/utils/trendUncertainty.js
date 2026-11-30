@@ -112,6 +112,7 @@ const EXTENSION_CAUSES = {
   atypical: 'jour atypique',
   cut: 'reprise après coupure',
   implausible: 'elle donnerait un TDEE incohérent',
+  horizon: 'fenêtre trop ancienne, saisis les jours récents',
 };
 
 /**

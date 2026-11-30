@@ -7,11 +7,22 @@ last_updated: 2026-11-16
 
 ## État actuel du projet
 - **Phase : 🎨 Direction artistique figée — « Los Santos Dusk » (GTA San Andreas / Cali 90s / hip-hop / ciné 80s / streetwear), persistée dans `DESIGN.md`**
-- Branche active : `claude/sharp-tesla-ax03h0`
+- Branche active : `claude/vibefit-tdee-window-d6o6xg`
 - **Hébergement : GitHub Pages** (`.github/workflows/pages.yml`, `https://drivenbyia.github.io/vibefit/`) — Netlify abandonné (quota de déploiements atteint) ; `netlify.toml` conservé, inerte
-- **Suite de tests : Vitest, 434 tests** — `npm test`
+- **Suite de tests : Vitest, 441 tests** — `npm test`
 - **Lint : ESLint 9** — `npm run lint` (`eslint.config.js`, règles React du projet)
 - **CI : GitHub Actions** (`.github/workflows/ci.yml`) — `npm ci`, `npm run lint`, `npm test`, `npm run build` sur chaque PR et chaque push sur `main`, Node 20 comme Netlify
+
+### Session 2026-11-30 — Fenêtre TDEE : ancrage récent, 28 j, atypique sans effet
+- Fenêtre de 14 j choisie parmi celles finies depuis ≤ 3 j avec ≥ 10 j
+  croisés (sinon repli sur l'ancien score) ; horizon de scan 35 j.
+- Allongement 14 → 21 → 28 j dès que les données le permettent ; seules la
+  coupure et le début de calibration (+ 3 j de marge) l'arrêtent, plus le
+  garde-fou de plausibilité. Nouvelle cause `horizon`, plus d'arrêt muet.
+- Jour atypique : repère pour l'export, n'agit plus sur le calcul.
+- Série réelle au 30/11 : 06/11 → 19/11 (~2 465 ±543, vieille de 11 j) devient
+  02/11 → 29/11 (~2 407 ±197, lisible). Recalibration non faite : à la main
+  par le développeur.
 
 ### Session 2026-11-16 — Rapport coach : trois défauts de lecture corrigés
 - Phase sans effort (`isTrainingSuspended`) : plus d'objectif de pas dans la

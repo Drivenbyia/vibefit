@@ -127,9 +127,11 @@ describe('série réelle 24/10 → 06/11', () => {
 });
 
 describe('fenêtre qui s’allonge', () => {
-  it('14 j illisibles, 21 j lisibles : la fenêtre passe à 21 j', () => {
+  // Décision du 2026-11-30 : l'allongement va jusqu'à 28 j dès que les
+  // données le permettent, même quand 21 j sont déjà lisibles.
+  it('14 j illisibles : la fenêtre passe à 28 j quand les données le permettent', () => {
     const s = extractSignals(noisyData());
-    expect(s.windowSize).toBe(21);
+    expect(s.windowSize).toBe(28);
     expect(s.trendReadable).toBe(true);
     expect(s.tdeeCi95).toBeLessThanOrEqual(300);
     expect(s.adaptiveTDEE).toBeGreaterThan(2150);
@@ -164,7 +166,7 @@ describe('fenêtre qui s’allonge', () => {
   it('export : TDEE « ~X kcal (±Y) », complétude et précision', () => {
     const header = getHistoricalWeeks(noisyData()).split('\n').find((l) => l.startsWith('⚡'));
     expect(header).toMatch(/TDEE adaptatif : ~[\d\s]+ kcal \(±\d+\)/);
-    expect(header).toMatch(/Complétude : 100% \(21 j croisés sur 21 j\)/);
+    expect(header).toMatch(/Complétude : 100% \(28 j croisés sur 28 j\)/);
     expect(header).toMatch(/Précision : ±\d+ kcal \((bonne|moyenne)\)/);
   });
 });

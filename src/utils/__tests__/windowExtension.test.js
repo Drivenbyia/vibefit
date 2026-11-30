@@ -48,18 +48,21 @@ describe('allongement de la fenêtre — ruptures et plausibilité', () => {
     expect(s.extensionBlocked).toEqual({ reason: 'cut', date: '2026-10-23' });
   });
 
-  it('jour atypique coché (24/10), sans coupure connue : allongement refusé', () => {
+  // Décision du 2026-11-30 : un jour atypique n'est plus une rupture. Sur la
+  // série du 24/10, c'est le filet de plausibilité qui garde la fenêtre courte.
+  it('jour atypique coché (24/10), sans coupure connue : ne bloque plus, le filet de plausibilité garde 14 j', () => {
     const s = extractSignals(build({ withCut: false, atypical: ['2026-10-24'] }));
     expect(s.windowSize).toBe(14);
-    expect(s.extensionBlocked).toEqual({ reason: 'atypical', date: '2026-10-24' });
+    expect(s.measuredTDEE).toBe(1956);
+    expect(s.extensionBlocked).toMatchObject({ reason: 'implausible' });
   });
 
-  it('les jours qui SUIVENT un jour atypique bloquent aussi (marge de 3 j)', () => {
-    // Fenêtre de 21 j = 24/10 → 13/11 ; un jeûne le 21/10 tombe dans la marge.
+  it('un jour atypique juste avant la partie ajoutée (marge de 3 j) ne bloque plus', () => {
+    // Fenêtre de 21 j = 24/10 → 13/11 ; un jeûne le 21/10 tombait dans la marge.
     const data = build({ withCut: false });
     data.days['2026-10-21'] = { weight: '', intake: { kcal: '900' }, atypical: true };
     const s = extractSignals(data);
-    expect(s.extensionBlocked).toEqual({ reason: 'atypical', date: '2026-10-21' });
+    expect(s.extensionBlocked).toMatchObject({ reason: 'implausible' });
   });
 
   it('filet de sécurité : rien de coché, l’allongement donnerait 1375 kcal → refusé', () => {
@@ -77,18 +80,20 @@ describe('allongement de la fenêtre — ruptures et plausibilité', () => {
   });
 
   it('bande d’état et recalibration : « lecture provisoire », pas « la fenêtre s’allonge »', () => {
-    const s = extractSignals(build({ withCut: false, atypical: ['2026-10-24'] }));
+    // Rupture conservée : la coupure qui finit le 23/10 (reprise le 24/10).
+    const s = extractSignals(build());
     const status = summarizeStatus({ diagnosis: null, signals: s });
     expect(status.kind).toBe(STATUS_KIND.TREND_UNREADABLE);
     expect(status.headline).toBe('Lecture provisoire');
     // En clair : une fourchette et une date, la cause reste dans la carte TDEE.
     expect(status.detail).toMatch(/^Dépense estimée entre 1\s502 et 2\s410 kcal\/j : fourchette trop large/);
-    expect(status.detail).toContain('Lisible au plus tôt le 17/11');
-    expect(s.readableFrom).toEqual({ date: '2026-11-17', windowSize: 21 });
+    // Début possible le 27/10 (23/10 + marge de 3 j) : 21 j finissent le 16/11.
+    expect(status.detail).toContain('Lisible au plus tôt le 16/11');
+    expect(s.readableFrom).toEqual({ date: '2026-11-16', windowSize: 21 });
     expect(status.detail).not.toContain('s’allonge');
     const r = recalibrationBlock(s, 2050);
     expect(r.canRecalibrate).toBe(false);
-    expect(r.blockedReason).toContain('Lecture provisoire : fenêtre non allongée (jour atypique du 24/10)');
+    expect(r.blockedReason).toContain('Lecture provisoire : fenêtre non allongée (reprise après coupure du 23/10)');
   });
 
   it('un jour vide porte `atypical: false`', () => {

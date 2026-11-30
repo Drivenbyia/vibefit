@@ -24,8 +24,9 @@ export const emptyDay = () => ({
   // TDEE : le glycogène et l'eau qui suivent faussent les pesées plusieurs
   // jours. Structuré pour la même raison que le chantier (en texte libre,
   // aucun calcul ne peut le lire). Ne retire AUCUNE donnée du calcul : l'apport
-  // de ce jour est réel. Il interdit seulement à la fenêtre du TDEE de
-  // s'allonger par-dessus (décision du 2026-11-14).
+  // de ce jour est réel. Depuis le 2026-11-30, il ne bloque plus non plus
+  // l'allongement de la fenêtre du TDEE : c'est un repère pour la lecture et
+  // pour le coach (export), sans effet sur le calcul.
   atypical: false,
   waist: '',
   weight: '',
