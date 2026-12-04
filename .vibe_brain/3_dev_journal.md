@@ -1916,3 +1916,14 @@ masquer n'atteint jamais ±300. Arbitré par le développeur : « B b ».
   `atypicalWindow.test.js` : 7 tests sur la série réelle du 30/11.
 Résultat : 02/11 → 29/11, 28 j, ~2 407 kcal (±197), −0,5 kg/sem, 1 857 kcal.
 Vérification : `npm run lint` ✅ · `npm test` **441/441** · `vite build` ✅.
+
+### 2026-12-04 — Le « + » ne propose que les mesures à saisir à la main
+Demande du développeur : ne plus chercher les mesures manuelles dans le « + ».
+- `quickEntry.js` : trois mesures ajoutées (`sleepScore` 0–100, `hrv` 0–200 ms,
+  `waist` ± 10 cm autour de la dernière mesure, pas 0,5) ; `metricRange`
+  généralisé aux mesures à `span`. `MANUAL_METRIC_IDS` = score, VFC, poids, taille.
+- `QuickEntrySheet` : puces = mesures manuelles seulement ; ouvert depuis un
+  anneau (apport, pas…), la mesure courante est ajoutée en tête. Rien supprimé :
+  apport/protéines/pas/durée restent dans `QUICK_METRICS` pour les anneaux.
+- `App` : le « + » s'ouvre sur le score de sommeil.
+Vérification : `npm run lint` ✅ · `npm test` **444/444** · `vite build` ✅.

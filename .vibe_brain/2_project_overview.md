@@ -1,17 +1,23 @@
 ---
 type: AUTO-SAVE & UPDATE
-last_updated: 2026-11-16
+last_updated: 2026-12-04
 ---
 
 # 🗺️ Project Overview — VibeFit
 
 ## État actuel du projet
 - **Phase : 🎨 Direction artistique figée — « Los Santos Dusk » (GTA San Andreas / Cali 90s / hip-hop / ciné 80s / streetwear), persistée dans `DESIGN.md`**
-- Branche active : `claude/vibefit-tdee-window-d6o6xg`
+- Branche active : `claude/busy-sagan-3ahtw0`
 - **Hébergement : GitHub Pages** (`.github/workflows/pages.yml`, `https://drivenbyia.github.io/vibefit/`) — Netlify abandonné (quota de déploiements atteint) ; `netlify.toml` conservé, inerte
-- **Suite de tests : Vitest, 441 tests** — `npm test`
+- **Suite de tests : Vitest, 444 tests** — `npm test`
 - **Lint : ESLint 9** — `npm run lint` (`eslint.config.js`, règles React du projet)
 - **CI : GitHub Actions** (`.github/workflows/ci.yml`) — `npm ci`, `npm run lint`, `npm test`, `npm run build` sur chaque PR et chaque push sur `main`, Node 20 comme Netlify
+
+### Session 2026-12-04 — « + » réservé aux saisies manuelles
+- Le « + » ne propose plus que score de sommeil, VFC de récupération, poids,
+  tour de taille (`MANUAL_METRIC_IDS`, `utils/quickEntry.js`) ; il s'ouvre sur
+  le score de sommeil. Apport, protéines, pas et durée de sommeil (remplis par
+  l'import Santé) restent ouvrables depuis leurs anneaux et widgets.
 
 ### Session 2026-11-30 — Fenêtre TDEE : ancrage récent, 28 j, atypique sans effet
 - Fenêtre de 14 j choisie parmi celles finies depuis ≤ 3 j avec ≥ 10 j

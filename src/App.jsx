@@ -15,6 +15,7 @@ import DataView from './components/views/DataView.jsx';
 import QuickEntryFab from './components/views/today/QuickEntryFab.jsx';
 import QuickEntrySheet from './components/views/today/QuickEntrySheet.jsx';
 import { useAppQuickEntry } from './hooks/useAppQuickEntry.js';
+import { MANUAL_METRIC_IDS } from './utils/quickEntry.js';
 
 export default function VibeFit() {
   const [data, setData, loaded] = useVibefitStorage();
@@ -76,7 +77,7 @@ export default function VibeFit() {
       {tab === 'week' && <WeekView dateKey={dateKey} data={data} setDateKey={setDateKey} targets={targets} stepsTarget={data.stepsTarget} />}
       {tab === 'targets' && <TargetsView data={data} setData={setData} />}
       {tab === 'data' && <DataView data={data} setData={setData} backup={backup} storageStatus={storageStatus} />}
-      <QuickEntryFab onPress={() => entry.open('kcal')} />
+      <QuickEntryFab onPress={() => entry.open(MANUAL_METRIC_IDS[0])} />
       {entry.isOpen && <QuickEntrySheet entry={entry} healthImport={healthImport} />}
       <BottomNav tab={tab} setTab={setTab} />
     </div>

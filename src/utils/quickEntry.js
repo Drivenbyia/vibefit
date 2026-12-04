@@ -47,7 +47,33 @@ export const QUICK_METRICS = [
     patch: (day, v) => ({ sleep: { ...(day.sleep ?? {}), durationMin: v > 0 ? String(v) : '' } }),
     format: formatSleep,
   },
+  {
+    id: 'sleepScore', label: 'Score sommeil', unit: 'score de sommeil', min: 0, max: 100, step: 1, fallback: 80,
+    read: (day) => num(day?.sleep?.score),
+    patch: (day, v) => ({ sleep: { ...(day.sleep ?? {}), score: v > 0 ? String(v) : '' } }),
+    format: thousands,
+  },
+  {
+    id: 'hrv', label: 'VFC récup', unit: 'ms · VFC de récupération', min: 0, max: 200, step: 1, fallback: 45,
+    read: (day) => num(day?.sleep?.hrv),
+    patch: (day, v) => ({ sleep: { ...(day.sleep ?? {}), hrv: v > 0 ? String(v) : '' } }),
+    format: thousands,
+  },
+  {
+    id: 'waist', label: 'Tour de taille', unit: 'cm', span: 10, step: 0.5, fallback: 85,
+    read: (day) => num(day?.waist),
+    patch: (_day, v) => ({ waist: String(v) }),
+    format: (v) => decimal(v, 1),
+  },
 ];
+
+/**
+ * Mesures proposées par le « + » : uniquement celles à saisir À LA MAIN.
+ * Apport, protéines, pas et durée de sommeil arrivent par l'import Santé ;
+ * ils restent ouvrables depuis leurs anneaux et widgets.
+ */
+export const MANUAL_METRIC_IDS = ['sleepScore', 'hrv', 'weight', 'waist'];
+export const MANUAL_METRICS = MANUAL_METRIC_IDS.map((id) => QUICK_METRICS.find((m) => m.id === id));
 
 export const quickMetric = (id) => QUICK_METRICS.find((m) => m.id === id) ?? QUICK_METRICS[0];
 
@@ -62,14 +88,16 @@ export function lastKnown(days, dateKey, read) {
 }
 
 /**
- * Bornes et pas effectifs. Le poids se règle autour de la dernière pesée
- * connue (± `span` kg) au pas de la balance : une réglette de 0 à 200 kg
- * rendrait chaque cran de 0,5 kg impossible à viser au doigt.
+ * Bornes et pas effectifs. Le poids (et le tour de taille) se règlent autour
+ * de la dernière mesure connue (± `span`) — au pas de la balance pour le
+ * poids : une réglette de 0 à 200 kg rendrait chaque cran de 0,5 kg
+ * impossible à viser au doigt.
  */
 export function metricRange(metric, { anchor, scaleResolutionKg } = {}) {
-  if (metric.id !== 'weight') return { min: metric.min, max: metric.max, step: metric.step };
-  const step = scaleResolutionKg > 0 ? scaleResolutionKg : metric.step;
-  const center = anchor > 0 ? anchor : 75;
+  if (!metric.span) return { min: metric.min, max: metric.max, step: metric.step };
+  const isWeight = metric.id === 'weight';
+  const step = isWeight && scaleResolutionKg > 0 ? scaleResolutionKg : metric.step;
+  const center = anchor > 0 ? anchor : (isWeight ? 75 : metric.fallback);
   const min = Math.max(30, Math.floor((center - metric.span) / step) * step);
   return { min, max: min + 2 * metric.span, step };
 }
@@ -83,12 +111,15 @@ export function snap(value, { min, max, step }) {
 
 /**
  * Valeur de départ de la réglette : la saisie du jour si elle existe, sinon la
- * dernière connue (poids, sommeil), sinon la cible (apport, protéines, pas).
- * Rien n'est écrit tant que « Enregistrer » n'est pas touché.
+ * dernière connue (poids, taille, sommeil, score, VFC), sinon la cible
+ * (apport, protéines, pas). Rien n'est écrit tant que « Enregistrer » n'est pas touché.
  */
 export function initialDraft(metric, { day, previous, target, range }) {
   const current = metric.read(day);
-  const fallback = { weight: previous, sleep: previous ?? 420 }[metric.id] ?? target;
+  const fallback = {
+    weight: previous, sleep: previous ?? 420,
+    sleepScore: previous ?? metric.fallback, hrv: previous ?? metric.fallback, waist: previous ?? metric.fallback,
+  }[metric.id] ?? target;
   const start = current > 0 ? current : (fallback > 0 ? fallback : range.min);
   return snap(start, range);
 }

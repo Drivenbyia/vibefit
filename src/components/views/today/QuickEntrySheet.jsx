@@ -1,10 +1,10 @@
 import { useEffect } from 'react';
 import { Minus, Plus } from 'lucide-react';
 import { PALETTE, sticker } from '../../../constants/config.js';
-import { QUICK_METRICS } from '../../../utils/quickEntry.js';
+import { MANUAL_METRICS } from '../../../utils/quickEntry.js';
 import HealthImportButton from './HealthImportButton.jsx';
 
-const COLORS = { kcal: PALETTE.ember, protein: PALETTE.aqua, steps: PALETTE.sky, weight: PALETTE.ink, sleep: PALETTE.umber };
+const COLORS = { kcal: PALETTE.ember, protein: PALETTE.aqua, steps: PALETTE.sky, weight: PALETTE.ink, sleep: PALETTE.umber, sleepScore: PALETTE.umber, hrv: PALETTE.aqua, waist: PALETTE.ink };
 const roundBtn = { width: 56, height: 56, borderRadius: 28, border: 'none', background: PALETTE.surfaceRaised, color: PALETTE.ink, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', flexShrink: 0 };
 
 /**
@@ -21,13 +21,15 @@ export default function QuickEntrySheet({ entry, healthImport }) {
   }, [close]);
 
   const color = COLORS[metric.id];
+  // Ouvert depuis un anneau (apport, pas…) : la mesure courante reste en tête des puces.
+  const chips = MANUAL_METRICS.some((m) => m.id === metric.id) ? MANUAL_METRICS : [metric, ...MANUAL_METRICS];
   return (
     <div role="dialog" aria-modal="true" aria-label={`Saisie rapide — ${metric.label}`} style={{ position: 'fixed', inset: 0, zIndex: 200, display: 'flex', flexDirection: 'column', justifyContent: 'flex-end' }}>
       <button type="button" aria-label="Fermer sans enregistrer" onClick={close} className="vf-fadein" style={{ position: 'absolute', inset: 0, border: 'none', background: 'rgba(10,6,14,.75)', cursor: 'pointer' }} />
       <div className="vf-sheet" style={{ position: 'relative', width: '100%', maxWidth: 720, margin: '0 auto', background: PALETTE.surface, borderRadius: '28px 28px 0 0', padding: '12px 18px max(22px, env(safe-area-inset-bottom))', display: 'flex', flexDirection: 'column', gap: 16 }}>
         <span aria-hidden="true" style={{ alignSelf: 'center', width: 40, height: 5, borderRadius: 9, background: PALETTE.line }} />
         <div style={{ display: 'flex', gap: 8, overflowX: 'auto', paddingBottom: 2 }}>
-          {QUICK_METRICS.map((m) => {
+          {chips.map((m) => {
             const on = m.id === metric.id;
             return (
               <button key={m.id} type="button" aria-pressed={on} onClick={() => open(m.id)} className="vf-display"
