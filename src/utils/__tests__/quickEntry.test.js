@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { quickMetric, lastKnown, metricRange, snap, initialDraft, ringProgress, formatSleep, recentSeries } from '../quickEntry.js';
+import { quickMetric, lastKnown, metricRange, snap, initialDraft, ringProgress, formatSleep, recentSeries, MANUAL_METRICS, MANUAL_METRIC_IDS } from '../quickEntry.js';
 import { emptyDay } from '../../models/day.js';
 
 describe('quickMetric — lecture et patch', () => {
@@ -82,5 +82,22 @@ describe('recentSeries', () => {
   it('n derniers jours jusqu’à la date incluse, jours sans pesée retirés', () => {
     const days = { '2026-11-10': { weight: '79' }, '2026-11-11': { weight: '' }, '2026-11-12': { weight: '78.5' }, '2026-11-20': { weight: '70' } };
     expect(recentSeries(days, '2026-11-12', (d) => parseFloat(d.weight) || 0)).toEqual([{ x: 0, y: 79 }, { x: 2, y: 78.5 }]);
+  });
+});
+
+describe('mesures manuelles du « + »', () => {
+  it('le « + » ne propose que score de sommeil, VFC, poids et tour de taille', () => {
+    expect(MANUAL_METRIC_IDS).toEqual(['sleepScore', 'hrv', 'weight', 'waist']);
+    expect(MANUAL_METRICS.map((m) => m.id)).toEqual(MANUAL_METRIC_IDS);
+  });
+  it('score et VFC écrivent dans sleep sans toucher la durée', () => {
+    const day = { ...emptyDay(), sleep: { score: '', durationMin: '435', hrv: '', rhr: '58' } };
+    expect(quickMetric('sleepScore').patch(day, 82).sleep).toEqual({ score: '82', durationMin: '435', hrv: '', rhr: '58' });
+    expect(quickMetric('hrv').patch(day, 47).sleep).toEqual({ score: '', durationMin: '435', hrv: '47', rhr: '58' });
+  });
+  it('tour de taille : chaîne, fenêtre ±10 cm autour de la dernière mesure', () => {
+    expect(quickMetric('waist').patch(emptyDay(), 84.5)).toEqual({ waist: '84.5' });
+    expect(metricRange(quickMetric('waist'), { anchor: 84, scaleResolutionKg: 0.1 })).toEqual({ min: 74, max: 94, step: 0.5 });
+    expect(initialDraft(quickMetric('waist'), { day: emptyDay(), previous: 84.5, range: { min: 74, max: 94, step: 0.5 } })).toBe(84.5);
   });
 });
