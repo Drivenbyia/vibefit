@@ -3,13 +3,14 @@ import { PALETTE } from '../../../constants/config.js';
 import Card from '../../ui/Card.jsx';
 import { TDEE_CHECK } from '../../../utils/plausibility.js';
 import TdeeReading from './TdeeReading.jsx';
+import TdeeDiscordance from './TdeeDiscordance.jsx';
 import CalcDetails from './CalcDetails.jsx';
 
 export default function RecalibrateCard({ signals, delta, canRecalibrate, blockedReason, onRecalibrate, baseTDEE }) {
   const {
     adaptiveTDEE, tdeeCheck, tdeeCi95, trendReadable, confidence, overlapDays,
     windowSize, windowStart, windowEnd, windowAgeDays,
-    measuredTDEE, weightTrendPerWeek, control, avgIntake, scaleResolutionKg,
+    measuredTDEE, weightTrendPerWeek, control, avgIntake, scaleResolutionKg, tdeeDiscordance,
   } = signals;
   const implausible = tdeeCheck?.status === TDEE_CHECK.IMPLAUSIBLE;
 
@@ -22,7 +23,9 @@ export default function RecalibrateCard({ signals, delta, canRecalibrate, blocke
         </div>
       </div>
 
-      {implausible ? (
+      {tdeeDiscordance ? (
+        <TdeeDiscordance discordance={tdeeDiscordance} />
+      ) : implausible ? (
         // Le statut prime sur la complétude et la précision : ni chiffre, ni pourcentage.
         <div role="status" style={{ fontSize: 12, color: PALETTE.warn, fontWeight: 700, lineHeight: 1.5 }}>
           {blockedReason}

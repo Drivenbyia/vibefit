@@ -3,7 +3,7 @@ import { NEAT } from './neatDrift.js';
 import { SLEEP } from './sleepDiagnosis.js';
 import { etaLabel, incompleteLabel } from './calibrationCopy.js';
 import { implausibleDetail } from './plausibility.js';
-import { fmtTDEE, fmtRange, readableFromLabel, UNREADABLE_LABEL } from './trendUncertainty.js';
+import { fmtTDEE, fmtRange, readableFromLabel, UNREADABLE_LABEL, fmtDiscordance } from './trendUncertainty.js';
 
 /**
  * Bande d'état — LE VERDICT, PAS LE TABLEAU DE BORD.
@@ -41,6 +41,7 @@ export const STATUS_KIND = {
   CALIBRATING: 'CALIBRATING',
   MEASURE_IMPLAUSIBLE: 'MEASURE_IMPLAUSIBLE',
   TREND_UNREADABLE: 'TREND_UNREADABLE',
+  TREND_DISCORDANT: 'TREND_DISCORDANT',
   PLATEAU_SUSPENDED: 'PLATEAU_SUSPENDED',
   LOW_ADHERENCE: 'LOW_ADHERENCE',
   PROGRESSING: 'PROGRESSING',
@@ -179,6 +180,14 @@ export function summarizeStatus({ diagnosis, neat, sleep, signals, expectedKgPer
   // distincts, qui ont leurs propres garde-fous.
   if (diagnosis?.status === DIAGNOSIS.CALIBRATING) {
     return verdict(TONE.IDLE, STATUS_KIND.CALIBRATING, 'Calibration en cours', calibrationDetail(signals?.calibration, diagnosis.detail));
+  }
+
+  // Fenêtres discordantes : aucun TDEE adopté, les deux valeurs dites en
+  // clair. Prime sur « Mesure incohérente » (décision du 2026-12-06).
+  if (diagnosis?.status === DIAGNOSIS.DISCORDANT_MEASURE && signals?.tdeeDiscordance) {
+    const { short, long } = signals.tdeeDiscordance;
+    return verdict(TONE.IDLE, STATUS_KIND.TREND_DISCORDANT, 'Lecture provisoire',
+      `${short.windowSize} j et ${long.windowSize} j ne concordent pas — ${fmtDiscordance(signals.tdeeDiscordance)}. Cibles inchangées.`);
   }
 
   // Mesure incohérente : même place que la calibration. Le TDEE n'est pas

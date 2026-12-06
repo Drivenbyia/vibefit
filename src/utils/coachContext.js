@@ -1,7 +1,7 @@
 import { addDays, toKey } from './dateUtils.js';
 import { extractSignals } from './adaptiveTDEE.js';
 import { TDEE_CHECK, IMPLAUSIBLE_LABEL, implausibleDetail, tdeeQualifier } from './plausibility.js';
-import { fmtTDEE, fmtPrecision, UNREADABLE_LABEL } from './trendUncertainty.js';
+import { fmtTDEE, fmtPrecision, UNREADABLE_LABEL, discordanceLabel, fmtDiscordance } from './trendUncertainty.js';
 import { aggregateSleep, num, nutritionScope, proteinAverage, watchStepsAverage } from './mathUtils.js';
 import { computeRecovery } from './recoveryBaseline.js';
 import { resolveTargets } from './presetUtils.js';
@@ -82,6 +82,8 @@ export function formatCoachContext(data, { today = toKey(new Date()) } = {}) {
     const eta = etaLabel(calib);
     tdeeStr = `calibration ${calib.crossedDays}/${calib.requiredDays} j croisés depuis le ${dmy(calib.start)}` +
       (eta ? ` · ${eta}` : '') + ` · TDEE de départ ${int(calib.seedTDEE)} kcal`;
+  } else if (signals.tdeeDiscordance) {
+    tdeeStr = `${discordanceLabel(signals.tdeeDiscordance)} · ${fmtDiscordance(signals.tdeeDiscordance)} · aucun TDEE adopté`;
   } else if (signals.tdeeCheck?.status === TDEE_CHECK.IMPLAUSIBLE) {
     tdeeStr = `${IMPLAUSIBLE_LABEL} · ${implausibleDetail(signals.measuredTDEE, signals.tdeeCheck)}` +
       (signals.windowStart ? ` · fenêtre ${dm(signals.windowStart)} → ${dm(signals.windowEnd)}` : '');

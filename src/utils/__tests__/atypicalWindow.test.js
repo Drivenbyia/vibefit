@@ -23,8 +23,11 @@ const REAL = [
   ['2026-11-29', 77, 1724],
 ];
 const ATYPICAL = ['2026-11-14', '2026-11-20', '2026-11-26'];
-// Fenêtre 02/11 → 29/11 : −0,5 kg/sem, apport moyen 1 857 kcal.
-const EXPECTED = { tdee: 2407, ci95: 197, trend: -0.5, intake: 1857 };
+// Décision du 2026-11-30 : fenêtre 02/11 → 29/11, ~2 407 (±197), −0,5 kg/sem.
+// Décision du 2026-12-06 (cohérence à l'allongement) : 2 407 sort de la
+// fourchette du 21 j (2 509 – 3 037) ⇒ allongement refusé, aucun TDEE adopté.
+const EXPECTED = { tdee: 2773, ci95: 264, trend: -0.88, intake: 1810 };
+const LONG = { tdee: 2407, ci95: 197 };
 const CUT = { id: 'cut', type: 'untracked', start: '2026-08-20', end: '2026-10-23', scope: 'nutrition' };
 
 const build = ({ atypical = ATYPICAL, until = '2026-11-29', periods = [CUT], calibrationStart = '2026-10-24' } = {}) => ({
@@ -44,37 +47,41 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe('fenêtre TDEE — jours atypiques fréquents (rapport du 30/11)', () => {
-  it('fenêtre récente allongée à 28 j : plus de fenêtre vieille de 11 j', () => {
+  it('fenêtre récente allongée à 21 j, 28 j refusé pour discordance : plus de fenêtre vieille de 11 j', () => {
     const s = extractSignals(build());
     expect(s.windowEnd).toBe('2026-11-29');
     expect(s.windowAgeDays).toBe(1);
-    expect(s.windowSize).toBe(28);
-    expect(s.windowStart).toBe('2026-11-02');
-    expect(s.extensionBlocked).toBeNull();
-    expect(s.trendReadable).toBe(true);
+    expect(s.windowSize).toBe(21);
+    expect(s.windowStart).toBe('2026-11-09');
+    expect(s.extensionBlocked).toEqual({ reason: 'discordant', date: '2026-11-02' });
     expect(s.tdeeCi95).toBeLessThanOrEqual(300);
   });
 
-  it('TDEE recalculé sur la série réelle', () => {
+  it('TDEE recalculé sur la série réelle : lecture provisoire, aucun TDEE adopté', () => {
     const s = extractSignals(build());
-    expect(s.adaptiveTDEE).toBe(EXPECTED.tdee);
+    expect(s.adaptiveTDEE).toBeNull();
+    expect(s.tdeeCheck).toBeNull();
+    expect(s.measuredTDEE).toBe(EXPECTED.tdee);
     expect(s.tdeeCi95).toBe(EXPECTED.ci95);
     expect(s.weightTrendPerWeek).toBe(EXPECTED.trend);
     expect(s.avgIntake).toBe(EXPECTED.intake);
-    expect(s.overlapDays).toBe(25); // 28 j moins les 3 jours sans pesée
+    expect(s.overlapDays).toBe(18); // 21 j moins les 3 jours sans pesée
+    expect(s.tdeeDiscordance.short).toMatchObject({ windowSize: 21, tdee: EXPECTED.tdee, ci95: EXPECTED.ci95 });
+    expect(s.tdeeDiscordance.long).toMatchObject({ windowSize: 28, windowStart: '2026-11-02', tdee: LONG.tdee, ci95: LONG.ci95 });
   });
 
   it('les jours atypiques ne changent rien au calcul : apport et pesées comptent', () => {
     const tagged = extractSignals(build());
     const plain = extractSignals(build({ atypical: [] }));
     expect(tagged.windowStart).toBe(plain.windowStart);
-    expect(tagged.adaptiveTDEE).toBe(plain.adaptiveTDEE);
+    expect(tagged.measuredTDEE).toBe(plain.measuredTDEE);
+    expect(tagged.tdeeDiscordance).toEqual(plain.tdeeDiscordance);
     expect(tagged.avgIntake).toBe(plain.avgIntake);
   });
 
   it('export : plus d’avertissement « fenêtre vieille »', () => {
     const header = getHistoricalWeeks(build()).split('\n').find((l) => l.startsWith('⚡'));
-    expect(header).toContain('Période : 2026-11-02 → 2026-11-29');
+    expect(header).toContain('Période : 2026-11-09 → 2026-11-29');
     expect(header).not.toContain('vieille');
   });
 });

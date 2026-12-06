@@ -1,7 +1,7 @@
 import { toKey, startOfWeek, addDays, fmtFr } from './dateUtils.js';
 import { extractSignals } from './adaptiveTDEE.js';
 import { TDEE_CHECK, IMPLAUSIBLE_LABEL, implausibleDetail, tdeeQualifier } from './plausibility.js';
-import { fmtTDEE, fmtPrecision, UNREADABLE_LABEL } from './trendUncertainty.js';
+import { fmtTDEE, fmtPrecision, UNREADABLE_LABEL, discordanceLabel, fmtDiscordance } from './trendUncertainty.js';
 import { PRESETS, DEFAULT_STEPS_TARGET, MEASURE_SOURCES } from '../constants/config.js';
 import { isExcluded, measureSource, isCyclingSuspended, isTrainingSuspended, formatInfoActivities } from '../models/protocol.js';
 import { computeSingleTarget, DEFAULT_TDEE } from './presetUtils.js';
@@ -188,6 +188,9 @@ export function getHistoricalWeeks(data, n = 8) {
   const tdeeStr = signals.calibration?.active
     ? `calibration en cours (${signals.calibration.crossedDays}/${signals.calibration.requiredDays} j croisés` +
       ` depuis le ${signals.calibration.start}) — TDEE de départ ${signals.calibration.seedTDEE} kcal`
+    : signals.tdeeDiscordance
+      ? `${discordanceLabel(signals.tdeeDiscordance)} (${fmtDiscordance(signals.tdeeDiscordance)})` +
+        (data?.baseTDEE ? ` · cibles inchangées sur ${data.baseTDEE} kcal` : '')
     : implausible
       ? `${IMPLAUSIBLE_LABEL} (${implausibleDetail(signals.measuredTDEE, signals.tdeeCheck)})` +
         (data?.baseTDEE ? ` · cibles sur la dernière base valide ${data.baseTDEE} kcal` : '')

@@ -1,7 +1,7 @@
 import { etaLabel } from './calibrationCopy.js';
 import { TDEE_LOW_BMR_FACTOR, TREND_MAX_CI95_KCAL, TREND_WINDOW_SIZES } from '../constants/config.js';
 import { TDEE_CHECK, IMPLAUSIBLE_LABEL, LOW_LABEL, implausibleDetail } from './plausibility.js';
-import { UNREADABLE_LABEL, extensionBlockedLabel, readableFromLabel } from './trendUncertainty.js';
+import { UNREADABLE_LABEL, extensionBlockedLabel, readableFromLabel, discordanceLabel, fmtDiscordance } from './trendUncertainty.js';
 
 // Au-delà de cet écart, la recalibration est bloquée : un tel saut trahit une
 // saisie douteuse bien plus probablement qu'une vraie dérive métabolique.
@@ -23,7 +23,7 @@ const fr = (n) => Math.round(n).toLocaleString('fr-FR');
  * @returns {{ blockedReason: string|null, canRecalibrate: boolean, delta: number|null }}
  */
 export function recalibrationBlock(signals, baseTDEE) {
-  const { adaptiveTDEE, measuredTDEE, tdeeCheck, tdeeCi95, trendReadable, windowSize, extensionBlocked, readableFrom, hasEnoughData, overlapDays, windowStart, excludedDays, calibration } = signals;
+  const { adaptiveTDEE, measuredTDEE, tdeeCheck, tdeeCi95, trendReadable, windowSize, extensionBlocked, readableFrom, hasEnoughData, overlapDays, windowStart, excludedDays, calibration, tdeeDiscordance } = signals;
   const delta = adaptiveTDEE !== null && baseTDEE !== null ? adaptiveTDEE - baseTDEE : null;
 
   let blockedReason = null;
@@ -31,6 +31,9 @@ export function recalibrationBlock(signals, baseTDEE) {
     const eta = etaLabel(calibration);
     blockedReason = `Calibration en cours — ${calibration.crossedDays}/${calibration.requiredDays} jours croisant poids et apport` +
       (eta ? ` (${eta})` : '') + `. TDEE de départ : ${calibration.seedTDEE} kcal.`;
+  } else if (tdeeDiscordance) {
+    blockedReason = `${discordanceLabel(tdeeDiscordance)} : ${fmtDiscordance(tdeeDiscordance)}.` +
+      ' Aucun TDEE adopté, cibles inchangées, pas de recalibration.';
   } else if (tdeeCheck?.status === TDEE_CHECK.IMPLAUSIBLE) {
     blockedReason = `${IMPLAUSIBLE_LABEL}. ${capitalize(implausibleDetail(measuredTDEE, tdeeCheck))}.` +
       (baseTDEE !== null ? ` Cibles maintenues sur la dernière base valide : ${fr(baseTDEE)} kcal.` : '');
