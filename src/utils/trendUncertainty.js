@@ -1,4 +1,4 @@
-import { KCAL_PER_KG, SCALE_RESOLUTIONS, DEFAULT_SCALE_RESOLUTION, TREND_MAX_CI95_KCAL, TREND_GOOD_CI95_KCAL, TREND_WINDOW_SIZES, TDEE_RUPTURE_MARGIN_DAYS } from '../constants/config.js';
+import { KCAL_PER_KG, SCALE_RESOLUTIONS, DEFAULT_SCALE_RESOLUTION, TREND_MAX_CI95_KCAL, TREND_GOOD_CI95_KCAL, TREND_WINDOW_SIZES, TDEE_RUPTURE_MARGIN_DAYS, TDEE_MAX_PLAUSIBLE_KCAL } from '../constants/config.js';
 import { addDays } from './dateUtils.js';
 
 /** Résolution de la balance (kg) : une des valeurs admises, sinon le défaut. */
@@ -93,7 +93,7 @@ export const UNREADABLE_LABEL = 'Tendance pas encore lisible';
  */
 export function projectReadability({ sigmaKg, windowSize, windowStart, windowEnd, extensionBlocked }) {
   if (!(sigmaKg > 0) || !windowStart || !windowEnd) return null;
-  if (extensionBlocked?.reason === 'implausible') return null;
+  if (extensionBlocked?.reason === 'implausible' || extensionBlocked?.reason === 'discordant') return null;
   const minStart = extensionBlocked?.date
     ? addDays(extensionBlocked.date, TDEE_RUPTURE_MARGIN_DAYS + 1)
     : windowStart;
@@ -113,6 +113,7 @@ const EXTENSION_CAUSES = {
   cut: 'reprise après coupure',
   implausible: 'elle donnerait un TDEE incohérent',
   horizon: 'fenêtre trop ancienne, saisis les jours récents',
+  discordant: 'les deux fenêtres ne concordent pas',
 };
 
 /**
@@ -122,7 +123,7 @@ const EXTENSION_CAUSES = {
 export function extensionBlockedLabel(blocked) {
   if (!blocked) return '';
   const cause = EXTENSION_CAUSES[blocked.reason] ?? blocked.reason;
-  const date = blocked.date && blocked.reason !== 'implausible'
+  const date = blocked.date && blocked.reason !== 'implausible' && blocked.reason !== 'discordant'
     ? ` du ${blocked.date.slice(8, 10)}/${blocked.date.slice(5, 7)}` : '';
   return `fenêtre non allongée (${cause}${date})`;
 }
@@ -145,3 +146,18 @@ export const readableFromLabel = (readableFrom) =>
 /** « ±491 kcal (insuffisante) » */
 export const fmtPrecision = (ci95) =>
   ci95 == null ? '—' : `±${fr(ci95)} kcal (${PRECISION_LABELS[precisionOf(ci95)]})`;
+
+/** « Lecture provisoire — 21 j et 28 j ne concordent pas ». */
+export const discordanceLabel = (d) =>
+  `Lecture provisoire — ${d.short.windowSize} j et ${d.long.windowSize} j ne concordent pas`;
+
+/** « 21 j : ~1 787 kcal (±324), sous le plancher · 28 j : ~2 238 kcal (±216) ». */
+export const fmtDiscordance = (d) => [d.short, d.long]
+  .map((r) => `${r.windowSize} j : ${fmtTDEE(r.tdee, r.ci95)}${outOfRangeNote(r)}`)
+  .join(' · ');
+
+// Valeur hors plage physiologique (statut « implausible » de plausibility.js).
+const outOfRangeNote = (r) => {
+  if (r.checkStatus !== 'implausible') return '';
+  return r.tdee > TDEE_MAX_PLAUSIBLE_KCAL ? ', au-dessus du plafond' : ', sous le plancher';
+};

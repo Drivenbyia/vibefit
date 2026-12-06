@@ -1,6 +1,6 @@
 import { etaLabel, incompleteLabel } from './calibrationCopy.js';
 import { TDEE_CHECK } from './plausibility.js';
-import { fmtTDEE } from './trendUncertainty.js';
+import { fmtTDEE, fmtDiscordance } from './trendUncertainty.js';
 import { GAP_ON_TARGET_KCAL } from './longTrend.js';
 import { ddmm, fmtGap } from './longTrendCopy.js';
 
@@ -54,6 +54,8 @@ export function weeklyCheckIn({
     // passaient sur deux).
     lines.push({ label: 'Calibration', value: `${calibration.crossedDays}/${calibration.requiredDays} j`,
       note: calibration.earliestCompletion ? `au plus tôt le ${ddmm(calibration.earliestCompletion)}` : '' });
+  } else if (tdee?.discordance) {
+    lines.push({ label: 'TDEE mesuré', value: 'provisoire', note: fmtDiscordance(tdee.discordance) });
   } else if (tdee?.check?.status === TDEE_CHECK.IMPLAUSIBLE) {
     lines.push({ label: 'TDEE mesuré', value: 'incohérent', note: 'vérifie pesées et saisie' });
   } else if (tdee?.adaptiveTDEE != null) {
@@ -76,6 +78,10 @@ function pickAction({ week, waistMissing, isMonday, protein, steps, stepsTarget,
     const eta = etaLabel(calibration);
     return { kind: 'calibration',
       text: `Calibration ${calibration.crossedDays}/${calibration.requiredDays} : pesée et apport chaque jour${eta ? `, ${eta}` : ''}.` };
+  }
+  if (tdee?.discordance) {
+    const { short, long } = tdee.discordance;
+    return { kind: 'measure', tab: 'targets', text: `TDEE provisoire : ${short.windowSize} j et ${long.windowSize} j ne concordent pas. Cibles inchangées, aucune recalibration.` };
   }
   if (tdee?.check?.status === TDEE_CHECK.IMPLAUSIBLE) {
     return { kind: 'measure', tab: 'targets', text: 'TDEE mesuré incohérent : vérifie pesées et saisie. Cibles inchangées, aucune recalibration.' };

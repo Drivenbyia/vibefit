@@ -482,16 +482,41 @@ export function extractSignals(data) {
   //     est signalée, plus jamais arrêtée en silence.
   //   - PLAUSIBILITÉ : une fenêtre allongée dont le TDEE est incohérent est
   //     refusée quand la plus courte ne l'était pas.
+  //   - COHÉRENCE (décision du 2026-12-06) : une fenêtre allongée dont le
+  //     TDEE sort de la fourchette (±) de la plus courte est refusée. Les deux
+  //     lectures se contredisent : AUCUN TDEE n'est adopté (`tdeeDiscordance`),
+  //     « Lecture provisoire », cibles inchangées. Série réelle au 05/12 :
+  //     21 j ~1 787 (1 463 – 2 111) contre 28 j ~2 238 (±216).
   // Refusé ⇒ la fenêtre plus courte reste, avec son intervalle : « lecture
   // provisoire » si elle est illisible, jamais « mesure incohérente » par la
   // faute de l'allongement.
+  const tdeeOf = (e) => (e.avgIntake === null || e.slope === null
+    ? null : Math.round(e.avgIntake - e.slope * KCAL_PER_KG));
   const isImplausible = (e) => {
-    if (e.avgIntake === null || e.slope === null) return false;
-    const tdee = Math.round(e.avgIntake - e.slope * KCAL_PER_KG);
+    const tdee = tdeeOf(e);
+    if (tdee === null) return false;
     return checkTDEE(tdee, data?.profile, smoothedWeight, today)?.status === TDEE_CHECK.IMPLAUSIBLE;
+  };
+  // Lecture d'une fenêtre, pour afficher les deux valeurs d'une discordance.
+  const readingOf = (e) => {
+    const tdee = tdeeOf(e);
+    return {
+      windowSize: e.size,
+      windowStart: e.win[0]?.date ?? null,
+      windowEnd: e.win[e.win.length - 1]?.date ?? null,
+      tdee,
+      ci95: e.ci95,
+      checkStatus: checkTDEE(tdee, data?.profile, smoothedWeight, today)?.status ?? null,
+    };
+  };
+  const isDiscordant = (shorter, longer) => {
+    const a = tdeeOf(shorter);
+    const b = tdeeOf(longer);
+    return a !== null && b !== null && shorter.ci95 != null && Math.abs(b - a) > shorter.ci95;
   };
   let est = best ? estimate(startIdx, endIdx) : null;
   let extensionBlocked = null;
+  let tdeeDiscordance = null;
   if (est) {
     for (const len of TREND_WINDOW_SIZES.filter((l) => l > est.size)) {
       const s0 = endIdx - len + 1;
@@ -509,6 +534,11 @@ export function extractSignals(data) {
       if (!longer.hasEnough) break;
       if (isImplausible(longer) && !isImplausible(est)) {
         extensionBlocked = { reason: 'implausible', date: longer.win[0]?.date ?? null };
+        break;
+      }
+      if (isDiscordant(est, longer)) {
+        extensionBlocked = { reason: 'discordant', date: longer.win[0]?.date ?? null };
+        tdeeDiscordance = { short: readingOf(est), long: readingOf(longer) };
         break;
       }
       est = longer;
@@ -568,8 +598,13 @@ export function extractSignals(data) {
   // `adaptiveTDEE` passe à null, et tout ce qui en dépend (recalibration,
   // plateau, bilan) le traite comme absent. Le calcul brut reste exposé dans
   // `measuredTDEE` pour l'expliquer, jamais pour s'en servir.
-  const tdeeCheck = checkTDEE(measuredTDEE, data?.profile, smoothedWeight, today);
-  const adaptiveTDEE = tdeeCheck?.status === TDEE_CHECK.IMPLAUSIBLE ? null : measuredTDEE;
+  //
+  // Discordance entre deux fenêtres : aucun TDEE adopté, et pas de statut
+  // global de plausibilité — « Lecture provisoire » prime sur « Mesure
+  // incohérente ». Le statut de chaque valeur reste dans `tdeeDiscordance`.
+  const discordant = measuredTDEE !== null && tdeeDiscordance !== null;
+  const tdeeCheck = discordant ? null : checkTDEE(measuredTDEE, data?.profile, smoothedWeight, today);
+  const adaptiveTDEE = discordant || tdeeCheck?.status === TDEE_CHECK.IMPLAUSIBLE ? null : measuredTDEE;
 
   // Série lissée destinée au TRACÉ seul (bande d'état). `x` est l'index réel
   // dans l'horizon de scan, jamais l'index après filtrage : un trou de pesée
@@ -600,8 +635,12 @@ export function extractSignals(data) {
     readableFrom,
     // Taille de la fenêtre retenue (14, 21 ou 28 j) et résolution de balance.
     windowSize: size,
-    // Allongement refusé : null, ou { reason: 'cut'|'atypical'|'implausible', date }.
+    // Allongement refusé : null, ou { reason: 'cut'|'implausible'|'horizon'|'discordant', date }.
     extensionBlocked,
+    // Fenêtres qui se contredisent : null, ou { short, long }, chacune
+    // { windowSize, windowStart, windowEnd, tdee, ci95, checkStatus }.
+    // Non null ⇒ adaptiveTDEE et tdeeCheck sont null : lecture provisoire.
+    tdeeDiscordance: discordant ? tdeeDiscordance : null,
     scaleResolutionKg: resolutionKg,
     // null sans calibration ; sinon { start, seedTDEE, requiredDays, crossedDays, active }
     calibration,

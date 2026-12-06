@@ -1,6 +1,7 @@
 import { plural, fmtSigned } from './format.js';
 import { etaLabel, incompleteLabel } from './calibrationCopy.js';
 import { TDEE_CHECK, IMPLAUSIBLE_LABEL, implausibleDetail } from './plausibility.js';
+import { discordanceLabel, fmtDiscordance } from './trendUncertainty.js';
 
 /**
  * Protocole anti-rationalisation — diagnostic PUR, sans action.
@@ -39,6 +40,7 @@ export const DIAGNOSIS = {
   PROGRESSING: 'PROGRESSING',
   PLATEAU_SUSPENDED: 'PLATEAU_SUSPENDED',
   IMPLAUSIBLE_MEASURE: 'IMPLAUSIBLE_MEASURE',
+  DISCORDANT_MEASURE: 'DISCORDANT_MEASURE',
 };
 
 const LABELS = {
@@ -50,6 +52,7 @@ const LABELS = {
   PROGRESSING: 'Progression en cours',
   PLATEAU_SUSPENDED: 'Plateau non évalué',
   IMPLAUSIBLE_MEASURE: 'Mesure incohérente',
+  DISCORDANT_MEASURE: 'Lecture provisoire',
 };
 
 const result = (status, detail, weeksEvaluated) => ({
@@ -121,6 +124,15 @@ export function diagnose({ signals, weeklyHistory = [], trainingSuspended = fals
     return result(
       DIAGNOSIS.INSUFFICIENT_DATA,
       'Fenêtre de 14 jours pas encore complète depuis la période non suivie.',
+      weeksEvaluated
+    );
+  }
+  // Deux fenêtres qui se contredisent : aucun TDEE adopté. Prime sur la
+  // mesure incohérente (décision du 2026-12-06).
+  if (signals?.tdeeDiscordance) {
+    return result(
+      DIAGNOSIS.DISCORDANT_MEASURE,
+      `${discordanceLabel(signals.tdeeDiscordance)} : ${fmtDiscordance(signals.tdeeDiscordance)}.`,
       weeksEvaluated
     );
   }

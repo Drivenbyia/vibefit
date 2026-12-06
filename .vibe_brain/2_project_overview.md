@@ -7,17 +7,22 @@ last_updated: 2026-12-04
 
 ## État actuel du projet
 - **Phase : 🎨 Direction artistique figée — « Los Santos Dusk » (GTA San Andreas / Cali 90s / hip-hop / ciné 80s / streetwear), persistée dans `DESIGN.md`**
-- Branche active : `claude/tdee-window-analysis-c0pm6h`
+- Branche active : `claude/tdee-window-analysis-c0pm6h-coherence` (empilée sur `claude/tdee-window-analysis-c0pm6h`)
 - **Hébergement : GitHub Pages** (`.github/workflows/pages.yml`, `https://drivenbyia.github.io/vibefit/`) — Netlify abandonné (quota de déploiements atteint) ; `netlify.toml` conservé, inerte
-- **Suite de tests : Vitest, 451 tests** — `npm test`
+- **Suite de tests : Vitest, 458 tests** — `npm test`
 - **Lint : ESLint 9** — `npm run lint` (`eslint.config.js`, règles React du projet)
 - **CI : GitHub Actions** (`.github/workflows/ci.yml`) — `npm ci`, `npm run lint`, `npm test`, `npm run build` sur chaque PR et chaque push sur `main`, Node 20 comme Netlify
 
-### Session 2026-12-06 — Fenêtre TDEE ancrée sur la dernière saisie
+### Session 2026-12-06 — Fenêtre TDEE ancrée sur la dernière saisie, cohérence 21 / 28 j
 - La fenêtre de 14 j finit au dernier jour qui croise pesée et apport (≤ 3 j,
   ≥ 10 j croisés), puis repli inchangé. Un jour vide ne déplace plus le TDEE :
   série réelle au 06/12 → 08/11 → 05/12, ~2 238 (±216), au lieu de 2 279.
-- Règle de cohérence à l'allongement (21 j / 28 j) : PR séparée.
+- Cohérence à l'allongement : si le TDEE de la fenêtre allongée sort de la
+  fourchette de la plus courte, l'allongement est refusé et AUCUN TDEE n'est
+  adopté : « Lecture provisoire — 21 j et 28 j ne concordent pas », deux
+  valeurs affichées, cibles inchangées, prioritaire sur « Mesure incohérente ».
+  Série réelle au 05/12 : 21 j ~1 787 (sous le plancher) / 28 j ~2 238 (±216).
+  Recalibration non faite : à la main par le développeur.
 
 ### Session 2026-12-04 — « + » réservé aux saisies manuelles
 - Le « + » ne propose plus que score de sommeil, VFC de récupération, poids,

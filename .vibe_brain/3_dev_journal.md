@@ -1943,3 +1943,20 @@ plus récente gagnait. Theil-Sen n'amortit qu'un point isolé : +1 kg sur les
 - Écart résiduel : l'app affichait 2 249 / −0,39, le calcul sur la série du
   dépôt donne 2 238 / −0,38 ; probable différence de saisie, non tranchée.
 Vérification : `npm run lint` ✅ · `npm test` **451/451** · `vite build` ✅.
+
+### 2026-12-06 — Cohérence à l'allongement de la fenêtre TDEE (règle 1)
+Validée par le développeur uniquement avec « aucun TDEE adopté ». Simulation
+préalable sur la série réelle : au 29/11 la règle refuse le 28 j (2 407 hors
+2 509 – 3 037 du 21 j) ; au 05/12 elle refuse le 28 j (2 238 hors 1 463 – 2 111)
+et le 21 j (1 787) est sous le plancher 1 862.
+- `extractSignals` : `isDiscordant` après le garde-fou de plausibilité ;
+  `extensionBlocked.reason = 'discordant'`, `tdeeDiscordance { short, long }` ;
+  `adaptiveTDEE` et `tdeeCheck` null ⇒ « Mesure incohérente » ne sort jamais.
+- Consommateurs : `plateauProtocol` (`DISCORDANT_MEASURE`), `vibeStatus`
+  (`TREND_DISCORDANT`, « Lecture provisoire »), `recalibration`, `weeklyCheckIn`,
+  `coachContext`, `exportUtils`, `RecalibrateCard` + `TdeeDiscordance.jsx`.
+- Tests : `atypicalWindow.test.js` (3 tests réécrits : 21 j, 2 773 ±264, aucun
+  TDEE adopté) et `windowAnchor.test.js` (2) mis à jour, aucun supprimé ;
+  série réelle déplacée dans `__tests__/fixtures/realSeries.js` ;
+  `tdeeDiscordance.test.js` : 7 tests. Composant non vérifié à l'écran.
+Vérification : `npm run lint` ✅ · `npm test` **458/458** · `vite build` ✅.
