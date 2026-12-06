@@ -1927,3 +1927,19 @@ Demande du développeur : ne plus chercher les mesures manuelles dans le « + »
   apport/protéines/pas/durée restent dans `QUICK_METRICS` pour les anneaux.
 - `App` : le « + » s'ouvre sur le score de sommeil.
 Vérification : `npm run lint` ✅ · `npm test` **444/444** · `vite build` ✅.
+
+### 2026-12-06 — Fenêtre TDEE ancrée sur la dernière saisie croisée (règle 2)
+Rapport du développeur : TDEE affiché 2 249 (08/11 → 05/12, 28 j), poids plat
+depuis 3 semaines. Analyse en lecture seule sur la série réelle complétée au
+05/12 : 14 j 1 486 (±643), 21 j 1 787 (±324), 28 j 2 238 (±216). Le 06/12,
+sans saisie, la fenêtre glissait au 09/11 → 06/12 (2 279) : à score égal, la
+plus récente gagnait. Theil-Sen n'amortit qu'un point isolé : +1 kg sur les
+3 premiers jours d'une fenêtre de 22 j ⇒ +210 kcal (OLS +254).
+- `findBestWindow` : ancrage sur le dernier jour croisé (≤ 3 j, ≥ 10 j
+  croisés), puis repli inchangé (≤ 3 j, puis tout l'horizon).
+- `windowAnchor.test.js` : série réelle au 05/12, vue du 05 au 08/12, jour à
+  pesée seule, jour croisé suivant (4 tests échouent sur l'ancien code).
+  `adaptiveTDEE.test.js` : un test synthétique. Aucun test supprimé.
+- Écart résiduel : l'app affichait 2 249 / −0,39, le calcul sur la série du
+  dépôt donne 2 238 / −0,38 ; probable différence de saisie, non tranchée.
+Vérification : `npm run lint` ✅ · `npm test` **451/451** · `vite build` ✅.

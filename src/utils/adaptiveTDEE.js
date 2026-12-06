@@ -205,7 +205,15 @@ function windowQualityScore(window) {
  * quelques jours garde la fenêtre finie hier quand aujourd'hui n'est pas
  * encore saisi.
  *
- * Aucune fenêtre récente assez saisie : repli sur le meilleur score de tout
+ * Ancrage sur la dernière saisie (décision du 2026-12-06) : la fenêtre finit
+ * au dernier jour qui croise pesée et apport, s'il date de RECENT_MAX_AGE_DAYS
+ * jours au plus. Sans cet ancrage, à égalité de score la fenêtre la plus
+ * récente l'emportait : un jour vide (aujourd'hui pas encore saisi) faisait
+ * glisser la fenêtre et changeait le TDEE sans aucune nouvelle donnée
+ * (2 238 → 2 279 kcal entre le 05/12 et le 06/12 sur la série réelle).
+ *
+ * Fenêtre ancrée insuffisamment saisie : repli sur les fenêtres finies depuis
+ * RECENT_MAX_AGE_DAYS jours au plus, puis sur le meilleur score de tout
  * l'horizon, dont l'ancienneté est exposée par `windowAgeDays`.
  * Dégradation gracieuse si l'historique total est inférieur à WINDOW_SIZE.
  */
@@ -235,7 +243,13 @@ function findBestWindow(entries) {
     return best;
   };
 
-  const chosen = pick((age, overlap) => age <= RECENT_MAX_AGE_DAYS && overlap >= MIN_OVERLAP_DAYS)
+  const lastCrossed = entries.map((e) => e.weight !== null && e.intake !== null).lastIndexOf(true);
+  const anchorAge = lastCrossed >= 0 ? n - 1 - lastCrossed : null;
+  const recentEnough = (overlap) => overlap >= MIN_OVERLAP_DAYS;
+  const chosen = (anchorAge !== null && anchorAge <= RECENT_MAX_AGE_DAYS
+    ? pick((age, overlap) => age === anchorAge && recentEnough(overlap))
+    : null)
+    ?? pick((age, overlap) => age <= RECENT_MAX_AGE_DAYS && recentEnough(overlap))
     ?? pick(() => true);
 
   // Aucune fenêtre complète hors coupure (reprise de moins de 14 jours) :

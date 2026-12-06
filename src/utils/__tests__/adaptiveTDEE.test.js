@@ -182,6 +182,14 @@ describe('extractSignals — sélection de fenêtre', () => {
     expect(s.windowAgeDays).toBe(0);
   });
 
+  it('finit au dernier jour croisé quand aujourd’hui n’est pas saisi', () => {
+    const entries = linearSeries();
+    entries[29] = { ...entries[29], weight: null, kcal: null };
+    const s = extractSignals(buildData(entries));
+    expect(s.windowEnd).toBe(at(-1));
+    expect(s.windowAgeDays).toBe(1);
+  });
+
   it('signale une fenêtre ancienne quand elle est nettement plus dense', () => {
     // 14 jours pleins il y a un mois, rien depuis : la fenêtre ancienne gagne,
     // mais son ancienneté doit être exposée pour que l'export l'affiche.
