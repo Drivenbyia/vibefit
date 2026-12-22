@@ -10,11 +10,11 @@ const STROKE = 14;
  * Trois anneaux concentriques — apport, protéines, pas — lus d'un coup d'œil.
  * La couleur distingue la NATURE de la mesure (rampe catégorielle) ; l'écart à
  * la cible est écrit à côté, en chiffres. Un appui ouvre la saisie rapide de
- * la mesure. Sans cible (week-end) l'anneau reste vide et le dit.
+ * la mesure. Posé dans la carte « Maintenant » (`NowCard`). Sans cible (week-end) l'anneau reste vide et le dit.
  */
 function ActivityRings({ rings, onPick }) {
   return (
-    <div className="vf-rise" style={{ background: PALETTE.surface, border: 'none', borderRadius: 24, padding: 16, display: 'flex', alignItems: 'center', gap: 16 }}>
+    <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
       <svg viewBox="0 0 140 140" width="132" height="132" role="img" aria-label={rings.map((r) => `${r.label} ${fmtInt(r.value)} sur ${r.target ? fmtInt(r.target) : 'aucune cible'}`).join(', ')} style={{ flexShrink: 0, transform: 'rotate(-90deg)' }}>
         {rings.map((r, i) => {
           const p = ringProgress(r.value, r.target) ?? 0;

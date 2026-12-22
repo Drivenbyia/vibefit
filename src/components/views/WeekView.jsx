@@ -24,6 +24,8 @@ import CheckInCard from './week/CheckInCard.jsx';
 import WeekReminder from './week/WeekReminder.jsx';
 import ExportButton from './week/ExportButton.jsx';
 import WeekWidgets from './week/WeekWidgets.jsx';
+import PatternsCard from './week/PatternsCard.jsx';
+import { usePatterns } from '../../hooks/usePatterns.js';
 
 export default function WeekView({ dateKey, data, setDateKey, targets, stepsTarget }) {
   const {
@@ -36,6 +38,7 @@ export default function WeekView({ dateKey, data, setDateKey, targets, stepsTarg
   const diagnosis = usePlateauDiagnosis(data, resolvedTargets);
   const neat = useNeatDrift(data, resolvedTargets);
   const sleepDiagnosis = useSleepDiagnosis(data, resolvedTargets);
+  const patterns = usePatterns(data);
   const [copied, copy] = useClipboardCopy(2000);
   const { phase } = usePhase(data, dateKey);
   const calibrationDays = useCalibrationDays(data, useMemo(() => days.map((d) => d.key), [days]));
@@ -52,24 +55,28 @@ export default function WeekView({ dateKey, data, setDateKey, targets, stepsTarg
       <WeekSection>Cette semaine</WeekSection>
       <Card>
         <WeekSummary start={start} recordedDays={weekly.recordedDays} trackedDays={trackedDays} targetGap={weekly.targetGap} comparableDays={weekly.comparableDays} />
-        <WeekCalendar days={days} dateKey={dateKey} setDateKey={setDateKey} phases={data.phases} calibration={calibrationDays} />
+        {/* L'en-tête porte déjà les 7 jours : le calendrier ne revient que
+            pendant une calibration, pour marquer les jours qui comptent. */}
+        {calibrationDays && <WeekCalendar days={days} dateKey={dateKey} setDateKey={setDateKey} phases={data.phases} calibration={calibrationDays} />}
       </Card>
       <WeekDiagnostics diagnosis={diagnosis} neat={neat} sleep={sleepDiagnosis} />
       <KcalTrendCard days={days} dateKey={dateKey} setDateKey={setDateKey} targetsOn={targetsOn} phases={data.phases} />
-      <AveragesCard
-        weekly={weekly}
-        macroTargets={macroTargets}
-        sleep={sleep}
-        proteinFloor={proteinFloor}
-        daysUnderProtein={daysUnderProtein}
-        daysNotLogged={daysNotLogged}
-      />
+      <WeekSection>Ce que tes données disent</WeekSection>
+      <PatternsCard patterns={patterns} />
       <WeekSection>Tendances</WeekSection>
       <LongTrendCard data={data} targets={resolvedTargets} />
       <RecoveryCard data={data} />
       {/* Détail : ce que le bilan, les moyennes et les tendances disent déjà,
           dans sa forme longue — pesées jour par jour, total, rappel rédigé. */}
-      <Fold title="Détail de la semaine" hint="pesées · tour de taille · apport total · rappel">
+      <Fold title="Détail de la semaine" hint="moyennes · pesées · tour de taille · apport total · rappel">
+        <AveragesCard
+          weekly={weekly}
+          macroTargets={macroTargets}
+          sleep={sleep}
+          proteinFloor={proteinFloor}
+          daysUnderProtein={daysUnderProtein}
+          daysNotLogged={daysNotLogged}
+        />
         <WeightCard avgWeight={avgWeight} weightDelta={weightDelta} weightSeries={weightSeries} scaleResolutionKg={data.scaleResolutionKg} />
         <WaistCard waistSeries={waistSeries} />
         <NetBalanceCard weekly={weekly} plannedTrain={plannedTrain} showSessions={!inPhase} />

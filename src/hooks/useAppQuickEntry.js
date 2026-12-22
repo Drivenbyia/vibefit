@@ -3,6 +3,7 @@ import { dayType } from '../models/day.js';
 import { num } from '../utils/mathUtils.js';
 import { useQuickEntry } from './useQuickEntry.js';
 import { useHealthImport } from './useHealthImport.js';
+import { useTextEntry } from './useTextEntry.js';
 
 /**
  * Saisie rapide disponible sur TOUS les onglets : le « + » et son panneau
@@ -20,5 +21,6 @@ export function useAppQuickEntry({ data, setData, dateKey, day, updateDay, dayTa
     day, days: data?.days, dateKey, updateDay, targets, scaleResolutionKg: data?.scaleResolutionKg,
   });
   const healthImport = useHealthImport(data?.days ?? {}, setData);
-  return { entry, healthImport };
+  const textEntry = useTextEntry({ days: data?.days, setData, dateKey });
+  return { entry, healthImport, textEntry };
 }

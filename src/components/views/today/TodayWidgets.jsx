@@ -12,7 +12,7 @@ const big = { fontSize: 32, lineHeight: 1 };
 const unit = { fontSize: 13, color: PALETTE.muted, textTransform: 'none' };
 
 /** Grille 2 × 2 : poids, sommeil, macros, cœur. Poids et sommeil ouvrent la saisie rapide. */
-function TodayWidgets({ day, dt, weightSeries, isToday, onPick }) {
+function TodayWidgets({ day, dt, weightSeries, usual, isToday, onPick }) {
   const weight = num(day.weight);
   const sleepMin = num(day.sleep?.durationMin);
   const rhr = num(day.sleep?.rhr);
@@ -32,6 +32,7 @@ function TodayWidgets({ day, dt, weightSeries, isToday, onPick }) {
         <span style={{ fontSize: 12, color: sleepMin ? PALETTE.muted : tone }}>
           {sleepMin ? (num(day.sleep?.score) ? `score ${num(day.sleep.score)}/100` : 'nuit dernière') : 'à saisir · touche'}
         </span>
+        {sleepMin > 0 && usual?.sleep && <span style={{ fontSize: 12, color: PALETTE.muted }}>d’habitude {formatSleep(usual.sleep)}</span>}
       </WidgetTile>
       <WidgetTile label="MACROS" delay={0.15}>
         <span style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 4 }}>
@@ -44,6 +45,7 @@ function TodayWidgets({ day, dt, weightSeries, isToday, onPick }) {
           <span className="vf-hero vf-tabular" style={big}>{rhr ? fmtInt(rhr) : '—'}</span>
           <span style={unit}>bpm repos</span>
         </span>
+        {rhr > 0 && usual?.rhr && <span style={{ fontSize: 12, color: PALETTE.muted }}>d’habitude {fmtInt(usual.rhr)}</span>}
         <span style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 'auto' }}>
           <HeartPulse size={16} color={PALETTE.alert} className={rhr ? 'vf-pulse' : ''} aria-hidden="true" />
           <span className="vf-mono" style={{ fontSize: 11 }}>{sdnn ? `VFC ${fmtInt(sdnn)} ms` : 'VFC —'}</span>

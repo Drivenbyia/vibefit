@@ -18,11 +18,14 @@ import SleepCard from './today/SleepCard.jsx';
 import NotesCard from './today/NotesCard.jsx';
 import EntryChecklist from './today/EntryChecklist.jsx';
 import { useEntryChecklist } from '../../hooks/useEntryChecklist.js';
-import { useHealthImport } from '../../hooks/useHealthImport.js';
+import { useDayPlan } from '../../hooks/useDayPlan.js';
+import { usePatterns } from '../../hooks/usePatterns.js';
 import { useTodayDashboard } from '../../hooks/useTodayDashboard.js';
 import HealthImportButton from './today/HealthImportButton.jsx';
 import YesterdayGap from './today/YesterdayGap.jsx';
-import ActivityRings from './today/ActivityRings.jsx';
+import NowCard from './today/NowCard.jsx';
+import TextEntryBar from './today/TextEntryBar.jsx';
+import PatternsCard from './week/PatternsCard.jsx';
 import TodayWidgets from './today/TodayWidgets.jsx';
 import Fold from '../ui/Fold.jsx';
 import CardStack from '../ui/CardStack.jsx';
@@ -31,14 +34,13 @@ import { TONE } from '../../utils/vibeStatus.js';
 import { TONES } from './today/statusBandTheme.js';
 
 /**
- * Aujourd'hui — direction « Pile » (DESIGN.md §3 bis) : cartes d'état en pile
- * façon Wallet, puis ce qui se lit chaque jour
- * en haut, en anneaux et widgets ; la saisie se fait au « + » (réglette, monté dans
- * App pour tous les onglets) ou
- * par l'import Santé en un appui. Les cartes de saisie complètes restent
- * intactes sous « Saisie détaillée ».
+ * Aujourd'hui (DESIGN.md §3 ter) : d'abord ce qu'il reste à faire
+ * (« Maintenant »), puis la saisie (une phrase, ou l'import Santé), les cartes
+ * d'état en pile, les widgets et le lien le plus net entre les mesures. Le
+ * « + » (monté dans App) enchaîne les mesures manuelles. Les cartes de saisie
+ * complètes restent intactes sous « Saisie détaillée ».
  */
-export default function TodayView({ dateKey, day, updateDay, targets, stepsTarget, data, setData, onOpenWeek, backup, onExportBackup, setDateKey, onQuickEntry }) {
+export default function TodayView({ dateKey, day, updateDay, targets, stepsTarget, data, onOpenWeek, backup, onExportBackup, setDateKey, onQuickEntry, healthImport, textEntry }) {
   const {
     dt, intake, steps, isMonday, isToday,
     computedKcal, macroDelta, showMacroWarning, showUndereatAlert,
@@ -46,24 +48,27 @@ export default function TodayView({ dateKey, day, updateDay, targets, stepsTarge
   const status = useVibeStatus(data, targets);
   const { phase, trainingSuspended } = usePhase(data, dateKey);
   const { items, yesterday, jumpTo } = useEntryChecklist(data, dateKey, day, isToday);
-  const healthImport = useHealthImport(data?.days ?? {}, setData);
+  const { plan, weekGap, usual } = useDayPlan({ data, dateKey, day, dt, targets, isToday });
+  const patterns = usePatterns(data);
   const { rings, weightSeries } = useTodayDashboard({ days: data?.days, dateKey, day, dt, stepsTarget });
   const device = deviceAt(dateKey, data?.devices ?? []);
   const statusTone = TONES[status?.tone] ?? TONES[TONE.IDLE];
 
   return (
     <div style={{ padding: '14px 14px 120px', display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <NowCard plan={plan} weekGap={weekGap} rings={rings} onPick={onQuickEntry} />
+      <TextEntryBar entry={textEntry} />
+      {isToday && <HealthImportButton status={healthImport.status} onImport={healthImport.importFromClipboard} compact />}
       <CardStack items={[
         isToday && status && { id: 'status', label: status.headline, tone: statusTone.color, toneSoft: statusTone.bg, node: <StatusBand status={status} onOpenWeek={onOpenWeek} /> },
         isToday && backup?.overdue && { id: 'backup', label: backup.never ? 'Aucune sauvegarde' : 'Sauvegarde à refaire', tone: PALETTE.warn, toneSoft: PALETTE.warnSoft, node: <BackupReminderCard status={backup} onExport={onExportBackup} /> },
         yesterday && { id: 'yesterday', label: 'Hier à compléter', tone: PALETTE.warn, toneSoft: PALETTE.warnSoft, node: <YesterdayGap yesterday={yesterday} onOpen={() => setDateKey(yesterday.key)} /> },
       ].filter(Boolean)} />
-      {isToday && setData && <HealthImportButton status={healthImport.status} onImport={healthImport.importFromClipboard} />}
-      <ActivityRings rings={rings} onPick={onQuickEntry} />
-      <TodayWidgets day={day} dt={dt} weightSeries={weightSeries} isToday={isToday} onPick={onQuickEntry} />
-      <AtypicalDayCard atypical={!!day.atypical} onToggle={() => updateDay({ atypical: !day.atypical })} />
-      <Fold title="Saisie détaillée" hint={isMonday ? 'tour de taille du lundi, macros, séance, notes' : 'macros, séance, sommeil, notes'}>
+      <TodayWidgets day={day} dt={dt} weightSeries={weightSeries} usual={usual} isToday={isToday} onPick={onQuickEntry} />
+      {isToday && patterns.solid.length > 0 && <PatternsCard patterns={patterns} solidOnly onOpen={onOpenWeek} />}
+      <Fold title="Saisie détaillée" hint={isMonday ? 'tour de taille du lundi, macros, séance, notes' : 'jour atypique, macros, séance, notes'}>
         <EntryChecklist items={items} isToday={isToday} yesterday={null} onJump={jumpTo} onOpenYesterday={() => {}} />
+        <AtypicalDayCard atypical={!!day.atypical} onToggle={() => updateDay({ atypical: !day.atypical })} />
         <BalanceCard intake={intake} target={dt.kcal} />
         <MacrosCard day={day} dt={dt} intake={intake} computedKcal={computedKcal} macroDelta={macroDelta} showMacroWarning={showMacroWarning} />
         <div id="entry-intake"><IntakeCard day={day} updateDay={updateDay} intake={intake} showUndereatAlert={showUndereatAlert} /></div>
