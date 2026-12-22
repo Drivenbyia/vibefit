@@ -1960,3 +1960,15 @@ et le 21 j (1 787) est sous le plancher 1 862.
   série réelle déplacée dans `__tests__/fixtures/realSeries.js` ;
   `tdeeDiscordance.test.js` : 7 tests. Composant non vérifié à l'écran.
 Vérification : `npm run lint` ✅ · `npm test` **458/458** · `vite build` ✅.
+
+### 2026-12-22 — Liens entre mesures, « Maintenant », saisie en une phrase
+- Nouveaux modules purs : `patterns.js` (8 croisements, 90 j, Holm), `dayPlan.js`
+  (reste du jour), `textEntry.js` (phrase → mesures). Hooks `usePatterns`,
+  `useDayPlan`, `useTextEntry`. Composants `NowCard`, `TextEntryBar`,
+  `TextEntryPreview`, `PatternsCard`, `PatternRow`, `WeekStrip`.
+- Seuil de piste fixé par simulation : à 0,05, du bruit pur affichait un lien
+  dans 19 à 29 % des cas ; à 0,01, 4 à 8 %.
+- `useQuickEntry.openFlow` : le « + » enchaîne ; `open` corrige une seule mesure.
+- Vérifié dans Chromium à 390 et 360 px (phrase, « hier », enchaînement, jour
+  passé, installation vide). Non vérifié : iPhone réel, dictée iOS.
+Vérification : `npm run lint` ✅ · `npm test` **483/483** · `vite build` ✅.

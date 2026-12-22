@@ -13,6 +13,14 @@ last_updated: 2026-12-04
 - **Lint : ESLint 9** — `npm run lint` (`eslint.config.js`, règles React du projet)
 - **CI : GitHub Actions** (`.github/workflows/ci.yml`) — `npm ci`, `npm run lint`, `npm test`, `npm run build` sur chaque PR et chaque push sur `main`, Node 20 comme Netlify
 
+### Session 2026-12-22 — Liens entre mesures, « Maintenant », saisie en une phrase
+- Aujourd'hui ouvre sur ce qu'il reste (kcal, protéines, exemple chiffré), puis
+  un champ « une phrase » (tapée ou dictée, aperçu avant écriture).
+- 8 croisements entre mesures testés sur 90 jours ; seul un lien testé s'affiche.
+- « + » : enchaîne score, VFC, poids (taille le lundi). En-tête : bande des 7 jours.
+- Aucun calcul de cible ou de TDEE modifié, aucune migration.
+- À décider : prévision de poids, analyse par l'API Claude (sortirait du Local First).
+
 ### Session 2026-12-06 — Fenêtre TDEE ancrée sur la dernière saisie, cohérence 21 / 28 j
 - La fenêtre de 14 j finit au dernier jour qui croise pesée et apport (≤ 3 j,
   ≥ 10 j croisés), puis repli inchangé. Un jour vide ne déplace plus le TDEE :

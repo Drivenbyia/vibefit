@@ -90,6 +90,8 @@ export default function FontStyles() {
       .vf-ruler::-webkit-slider-thumb { -webkit-appearance: none; width: 10px; height: 56px; border-radius: 5px; background: var(--vf-ruler, #3FC94F); box-shadow: 0 0 16px var(--vf-ruler, #3FC94F); }
       .vf-ruler::-moz-range-track { height: 56px; border-radius: 16px; background: repeating-linear-gradient(90deg, #3D2C40 0 2px, transparent 2px 14px), #1B1320; }
       .vf-ruler::-moz-range-thumb { width: 10px; height: 56px; border: 0; border-radius: 5px; background: var(--vf-ruler, #3FC94F); box-shadow: 0 0 16px var(--vf-ruler, #3FC94F); }
+      .vf-field::placeholder { color: #A091A3; opacity: 1; }
+      .vf-app :focus-visible { outline: 3px solid #3FD6E0; outline-offset: 2px; }
       .vf-fadein { animation: vffadein 200ms ease-out; }
       @keyframes vffadein {
         from { opacity: 0; transform: translateY(4px); }

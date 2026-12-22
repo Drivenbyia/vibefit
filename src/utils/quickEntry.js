@@ -75,6 +75,19 @@ export const QUICK_METRICS = [
 export const MANUAL_METRIC_IDS = ['sleepScore', 'hrv', 'weight', 'waist'];
 export const MANUAL_METRICS = MANUAL_METRIC_IDS.map((id) => QUICK_METRICS.find((m) => m.id === id));
 
+/**
+ * Prochaine mesure à saisir dans l'enchaînement du « + », ou null quand tout y
+ * est. Le tour de taille n'est demandé que le lundi, son jour de mesure.
+ * `after` : ne propose que ce qui suit cette mesure — une mesure passée
+ * volontairement n'est pas redemandée en boucle.
+ */
+export function nextMissing(day, dateKey, after = null) {
+  const isMonday = new Date(`${dateKey}T12:00:00`).getDay() === 1;
+  const start = after ? MANUAL_METRIC_IDS.indexOf(after) + 1 : 0;
+  return MANUAL_METRICS.slice(start)
+    .find((m) => !(m.read(day) > 0) && (m.id !== 'waist' || isMonday))?.id ?? null;
+}
+
 export const quickMetric = (id) => QUICK_METRICS.find((m) => m.id === id) ?? QUICK_METRICS[0];
 
 /** Dernière valeur > 0 d'une mesure AVANT `dateKey` (clés ISO, ordre lexical = chronologique). */

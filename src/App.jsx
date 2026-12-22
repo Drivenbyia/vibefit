@@ -15,7 +15,6 @@ import DataView from './components/views/DataView.jsx';
 import QuickEntryFab from './components/views/today/QuickEntryFab.jsx';
 import QuickEntrySheet from './components/views/today/QuickEntrySheet.jsx';
 import { useAppQuickEntry } from './hooks/useAppQuickEntry.js';
-import { MANUAL_METRIC_IDS } from './utils/quickEntry.js';
 
 export default function VibeFit() {
   const [data, setData, loaded] = useVibefitStorage();
@@ -45,7 +44,7 @@ export default function VibeFit() {
     [dateKey, setData]
   );
 
-  const { entry, healthImport } = useAppQuickEntry({ data, setData, dateKey, day, updateDay, dayTargets });
+  const { entry, healthImport, textEntry } = useAppQuickEntry({ data, setData, dateKey, day, updateDay, dayTargets });
 
   if (!loaded) {
     return (
@@ -72,12 +71,12 @@ export default function VibeFit() {
       }}
     >
       <FontStyles />
-      <Header dateKey={dateKey} setDateKey={setDateKey} day={day} updateDay={updateDay} targets={dayTargets} phases={data.phases} />
-      {tab === 'today' && <TodayView dateKey={dateKey} day={day} updateDay={updateDay} targets={dayTargets} stepsTarget={data.stepsTarget} data={data} setData={setData} onOpenWeek={openWeek} backup={backup} onExportBackup={exportBackupNow} setDateKey={setDateKey} onQuickEntry={entry.open} />}
+      <Header dateKey={dateKey} setDateKey={setDateKey} day={day} updateDay={updateDay} targets={dayTargets} phases={data.phases} days={data.days} />
+      {tab === 'today' && <TodayView dateKey={dateKey} day={day} updateDay={updateDay} targets={dayTargets} stepsTarget={data.stepsTarget} data={data} setData={setData} onOpenWeek={openWeek} backup={backup} onExportBackup={exportBackupNow} setDateKey={setDateKey} onQuickEntry={entry.open} healthImport={healthImport} textEntry={textEntry} />}
       {tab === 'week' && <WeekView dateKey={dateKey} data={data} setDateKey={setDateKey} targets={targets} stepsTarget={data.stepsTarget} />}
       {tab === 'targets' && <TargetsView data={data} setData={setData} />}
       {tab === 'data' && <DataView data={data} setData={setData} backup={backup} storageStatus={storageStatus} />}
-      <QuickEntryFab onPress={() => entry.open(MANUAL_METRIC_IDS[0])} />
+      <QuickEntryFab onPress={entry.openFlow} />
       {entry.isOpen && <QuickEntrySheet entry={entry} healthImport={healthImport} />}
       <BottomNav tab={tab} setTab={setTab} />
     </div>

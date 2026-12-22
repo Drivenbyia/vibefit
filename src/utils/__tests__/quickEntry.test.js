@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { quickMetric, lastKnown, metricRange, snap, initialDraft, ringProgress, formatSleep, recentSeries, MANUAL_METRICS, MANUAL_METRIC_IDS } from '../quickEntry.js';
+import { quickMetric, lastKnown, metricRange, snap, initialDraft, ringProgress, formatSleep, recentSeries, MANUAL_METRICS, MANUAL_METRIC_IDS, nextMissing } from '../quickEntry.js';
 import { emptyDay } from '../../models/day.js';
 
 describe('quickMetric — lecture et patch', () => {
@@ -99,5 +99,20 @@ describe('mesures manuelles du « + »', () => {
     expect(quickMetric('waist').patch(emptyDay(), 84.5)).toEqual({ waist: '84.5' });
     expect(metricRange(quickMetric('waist'), { anchor: 84, scaleResolutionKg: 0.1 })).toEqual({ min: 74, max: 94, step: 0.5 });
     expect(initialDraft(quickMetric('waist'), { day: emptyDay(), previous: 84.5, range: { min: 74, max: 94, step: 0.5 } })).toBe(84.5);
+  });
+});
+
+describe('nextMissing — enchaînement du « + »', () => {
+  const MONDAY = '2026-12-07';
+  const SUNDAY = '2026-12-06';
+  it('ouvre la première mesure vide et saute celles déjà saisies', () => {
+    expect(nextMissing({}, SUNDAY)).toBe('sleepScore');
+    expect(nextMissing({ sleep: { score: '80' } }, SUNDAY)).toBe('hrv');
+    expect(nextMissing({ sleep: { hrv: '45' } }, SUNDAY, 'sleepScore')).toBe('weight');
+  });
+  it('ne demande le tour de taille que le lundi, et s’arrête à la fin', () => {
+    expect(nextMissing({}, MONDAY, 'weight')).toBe('waist');
+    expect(nextMissing({}, SUNDAY, 'weight')).toBeNull();
+    expect(nextMissing({}, MONDAY, 'waist')).toBeNull();
   });
 });

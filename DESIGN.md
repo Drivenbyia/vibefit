@@ -314,6 +314,25 @@ montés dans `App` : on saisit depuis n'importe quel onglet, sur le jour affich�
 
 ---
 
+## 3 ter. « Maintenant » et saisie en une phrase (2026-12-22)
+
+Remplace l'ordre d'Aujourd'hui décrit en §3 bis ; palette, typo et motifs inchangés.
+
+- **Ordre** : « Maintenant » → phrase → import Santé (contour) → pile d'état →
+  widgets → lien net → « Saisie détaillée ». L'ordre est fixe.
+- **« Maintenant »** (`NowCard`) : titre Anton 32 px, phrase, anneaux. Encre tant
+  que la journée est en cours (un reste n'est pas un manque), `deep` atteint,
+  `alert` au-dessus.
+- **Phrase** (`TextEntryBar`) : champ à 16 px minimum (sinon iOS zoome) ; aperçu en
+  puces `deepSoft`, ancienne valeur barrée, nombres ignorés en `warn`.
+- **En-tête** : wordmark et date sur une ligne, puis `WeekStrip`. Jauge du jour :
+  `deep` complet, `warn` incomplet un jour passé, encre aujourd'hui.
+- **Liens** (`PatternRow`) : deux tuiles de moyennes, solidité écrite en toutes
+  lettres. Aujourd'hui ne montre qu'un « lien net », jamais une piste.
+- Focus clavier visible partout : contour `aqua` 3 px.
+
+---
+
 ## 4. Signature — L'ANNEAU/LA PISTE LUMINEUSE (inchangée dans son mécanisme)
 
 Héritée de la direction précédente et **conservée telle quelle** : c'est un
