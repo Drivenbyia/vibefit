@@ -23,6 +23,14 @@ type: RÉFÉRENCE — lire avant toute proposition architecturale
 
 ## Décisions enregistrées
 
+### 2026-12-22 — Import Santé sur deux jours, durée de sommeil jamais tronquée
+- **Décision** : (1) le presse-papier peut contenir plusieurs dictionnaires, un par jour (aujourd'hui et hier) ; chacun est rangé à sa `date`. Sans date, un dictionnaire ne vaut pour aujourd'hui que s'il est seul. (2) `sleepMin` est lu dans toutes ses formes (« 7:42:10 », « 7 h 42 min », secondes) ; une forme inconnue est ignorée.
+- **Contexte** : lecture du raccourci du développeur (« Vibe fit du soir »). Il ne lit que la journée en cours : un soir oublié était perdu. « 7:42:10 » s'enregistrait 7 h 00 quand les phases étaient inexploitables.
+- **Alternatives considérées** : (a) « 2 derniers jours » groupés par jour dans une seule valeur — écarté : plusieurs lignes signifient déjà plusieurs sources (iPhone, montre), et un jour vide décalerait les autres ; (b) second raccourci pour hier — écarté, deux gestes.
+- **Raison du choix** : une boucle de deux tours dans le raccourci, aucune ambiguïté de date. Règle d'écriture inchangée : l'import ne remplace que ses propres valeurs.
+- **Impact** : `parseHealthImports`, `applyHealthImports`, `parseSleepTotal`. L'ancien raccourci marche toujours. Aucun champ, aucune migration.
+- **Réversibilité** : Facile.
+
 ### 2026-12-22 — Croiser les mesures, dire ce qu'il reste, saisir en une phrase
 - **Décision** : (1) `utils/patterns.js` croise les mesures deux à deux sur 90 jours (8 croisements fixés d'avance) et n'affiche qu'un lien testé. (2) Carte « Maintenant » en tête d'Aujourd'hui (`utils/dayPlan.js`) : reste du jour et phrase d'action. (3) Saisie en une phrase, tapée ou dictée (`utils/textEntry.js`), avec aperçu avant écriture. (4) Le « + » enchaîne les mesures manuelles vides. (5) En-tête : bande des 7 jours avec complétude ; les flèches changent de semaine.
 - **Contexte** : demande du développeur — une app « vraiment intelligente avec toutes les données disponibles », interface, saisie et affichage repensés. Chaque diagnostic lisait une seule mesure ; l'écran ouvrait sur l'état du TDEE ; le panneau se fermait à chaque mesure ; la Semaine répétait calendrier et moyennes.

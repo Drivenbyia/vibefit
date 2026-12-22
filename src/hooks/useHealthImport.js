@@ -1,5 +1,5 @@
 import { useCallback } from 'react';
-import { parseHealthImport, applyHealthImport } from '../utils/healthImport.js';
+import { parseHealthImports, applyHealthImports } from '../utils/healthImport.js';
 import { emptyDay } from '../models/day.js';
 import { toKey } from '../utils/dateUtils.js';
 import { useTransientValue } from './useTransientValue.js';
@@ -7,7 +7,7 @@ import { useTransientValue } from './useTransientValue.js';
 /**
  * Bouton « Importer depuis Santé » : lit le presse-papier rempli par le
  * raccourci iOS. L'import met à jour ses propres valeurs, jamais une saisie
- * manuelle (`applyHealthImport`).
+ * manuelle (`applyHealthImport`). Un ou plusieurs jours par import.
  */
 /**
  * Raccourcis copie un dictionnaire comme un FICHIER JSON, pas comme du texte :
@@ -18,14 +18,17 @@ async function readClipboardText() {
   if (navigator.clipboard?.read) {
     try {
       const items = await navigator.clipboard.read();
+      // Une liste copiée par Raccourcis = un élément par jour : on les lit tous.
+      const texts = [];
       for (const item of items) {
         const type = item.types.find((t) => t === 'text/plain')
           ?? item.types.find((t) => t.includes('json'));
         if (type) {
           const text = await (await item.getType(type)).text();
-          if (text.trim()) return text;
+          if (text.trim()) texts.push(text);
         }
       }
+      if (texts.length > 0) return texts.join('\n');
     } catch {
       // Type non lisible ou API refusée : on tente readText.
     }
@@ -45,18 +48,11 @@ export function useHealthImport(days, setData) {
       return;
     }
     try {
-      const { key, day: partial } = parseHealthImport(text, toKey(new Date()));
+      const imports = parseHealthImports(text, toKey(new Date()));
       // Calcul hors du setData : l'updater reste pur.
-      const { day, written, kept } = applyHealthImport(days[key], partial, emptyDay());
-      setData((prev) => ({ ...prev, days: { ...prev.days, [key]: day } }));
-      const date = `${key.slice(8, 10)}/${key.slice(5, 7)}`;
-      const keptMsg = kept.length ? `, ${kept.length} saisie(s) manuelle(s) conservée(s)` : '';
-      setStatus({
-        ok: true,
-        msg: written.length > 0
-          ? `${date} : ${written.length} valeur(s) importée(s) ou mise(s) à jour${keptMsg}`
-          : `${date} : rien de nouveau${keptMsg}`,
-      });
+      const { patch, message } = applyHealthImports(days, imports, emptyDay);
+      setData((prev) => ({ ...prev, days: { ...prev.days, ...patch } }));
+      setStatus({ ok: true, msg: message });
     } catch (err) {
       setStatus({ ok: false, msg: `Import impossible : ${err.message}.` });
     }
