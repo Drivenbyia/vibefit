@@ -1972,3 +1972,11 @@ Vérification : `npm run lint` ✅ · `npm test` **458/458** · `vite build` ✅
 - Vérifié dans Chromium à 390 et 360 px (phrase, « hier », enchaînement, jour
   passé, installation vide). Non vérifié : iPhone réel, dictée iOS.
 Vérification : `npm run lint` ✅ · `npm test` **483/483** · `vite build` ✅.
+
+### 2026-12-22 (suite) — Import Santé sur deux jours
+- `healthImport.js` : `parseHealthImports` (un dictionnaire par jour),
+  `applyHealthImports`, `parseSleepTotal`. `useHealthImport` lit tous les
+  éléments du presse-papier. 8 tests ajoutés.
+- Vérifié dans Chromium avec un presse-papier texte. Non vérifié : iPhone réel,
+  raccourci modifié.
+Vérification : `npm run lint` ✅ · `npm test` **491/491** · `vite build` ✅.

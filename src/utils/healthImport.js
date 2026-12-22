@@ -12,6 +12,7 @@ import { WEIGHT_MIN_KG, WEIGHT_MAX_KG, INTAKE_MIN_KCAL, INTAKE_MAX_KCAL } from '
  * Format (toutes les clés facultatives sauf une valeur au moins) :
  *   { date: 'YYYY-MM-DD', kcal, protein, carbs, fat, steps, weight,
  *     sleepMin, sleepStages, sleepDurations, rhr, hrvSdnn, hrv }
+ * Plusieurs dictionnaires à la suite = plusieurs jours (aujourd'hui, hier).
  * `sleepStages` + `sleepDurations` (phases brutes) priment sur `sleepMin`.
  * Les valeurs peuvent arriver en texte, avec unité ou virgule décimale
  * (« 2 159,3 kcal ») : c'est ce que produit Raccourcis selon les actions.
@@ -35,17 +36,41 @@ export function parseHealthNumber(v) {
   return values.length ? Math.max(...values) : null;
 }
 
+/** Objets JSON de premier niveau d'un texte, accolades dans les chaînes ignorées. */
+function objectChunks(s) {
+  const chunks = [];
+  let depth = 0;
+  let start = 0;
+  let inString = false;
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i];
+    if (inString) {
+      if (c === '\\') i++;
+      else if (c === '"') inString = false;
+    } else if (c === '"') inString = depth > 0;
+    else if (c === '{') {
+      if (depth === 0) start = i;
+      depth++;
+    } else if (c === '}' && depth > 0) {
+      depth--;
+      if (depth === 0) chunks.push(s.slice(start, i + 1));
+    }
+  }
+  // Dictionnaire coupé en route : le garder, pour que sa lecture échoue
+  // au lieu d'importer en silence une partie des jours.
+  return depth > 0 ? [...chunks, s.slice(start)] : chunks;
+}
+
 /**
- * Texte collé → objet. Tolère ce qui entoure le dictionnaire (texte ajouté
- * par Raccourcis, retour à la ligne) : on prend du premier « { » au dernier « } ».
+ * Texte collé → objets, un par jour. Tolère ce qui les entoure (texte ajouté
+ * par Raccourcis, retours à la ligne, virgules d'une liste).
  */
-function extractJson(text) {
+function extractDays(text) {
   const s = String(text ?? '').trim();
   if (!s) throw new Error('le presse-papier est vide — relance le raccourci juste avant');
-  const a = s.indexOf('{');
-  const b = s.lastIndexOf('}');
   try {
-    return JSON.parse(a >= 0 && b > a ? s.slice(a, b + 1) : s);
+    const chunks = objectChunks(s);
+    return chunks.length > 0 ? chunks.map((c) => JSON.parse(c)) : [JSON.parse(s)];
   } catch {
     throw new Error(`le presse-papier ne contient pas les données du raccourci (reçu : « ${s.slice(0, 40)}${s.length > 40 ? '…' : ''} »)`);
   }
@@ -88,6 +113,29 @@ const int = (n) => String(Math.round(n));
  */
 const toSleepMinutes = (n) => (n > 1080 ? n / 60 : n <= 24 ? n * 60 : n);
 
+const HMS = /^(?:(\d+(?:[.,]\d+)?)h(?:eures?|ours?|rs?)?)?(?:(\d+(?:[.,]\d+)?)(?:m(?:in(?:utes?)?)?|$))?(?:(\d+(?:[.,]\d+)?)s(?:ec(?:ondes?|onds?)?)?)?$/i;
+const toNum = (s) => (s ? parseFloat(s.replace(',', '.')) : 0);
+
+/**
+ * Durée totale de sommeil (secours quand les phases sont inexploitables) →
+ * minutes. « 7:42:10 » et « 7 h 42 min » étaient lus « 7 », donc 7 h 00.
+ * Une forme inconnue rend null : mieux vaut rien qu'une nuit tronquée.
+ */
+export function parseSleepTotal(v) {
+  if (typeof v !== 'string') return typeof v === 'number' && Number.isFinite(v) ? toSleepMinutes(v) : null;
+  const lines = v.split(/[\r\n]+/).map((l) => l.replace(/,\s+/g, '').replace(/[\s\u00a0\u202f]/g, '')).filter(Boolean);
+  const minutes = lines.map((line) => {
+    if (line.includes(':')) {
+      const secs = durationSeconds(line);
+      return secs === null ? null : secs / 60;
+    }
+    if (/^\d+(?:[.,]\d+)?$/.test(line)) return toSleepMinutes(toNum(line));
+    const m = line.match(HMS);
+    return m ? toNum(m[1]) * 60 + toNum(m[2]) + toNum(m[3]) / 60 : null;
+  }).filter((n) => n !== null);
+  return minutes.length > 0 ? Math.max(...minutes) : null;
+}
+
 // clé importée → [chemin dans le jour, bornes, formatage]
 const FIELDS = {
   kcal: [['intake', 'kcal'], [INTAKE_MIN_KCAL, INTAKE_MAX_KCAL], int],
@@ -102,36 +150,47 @@ const FIELDS = {
   hrv: [['sleep', 'hrv'], [5, 250], int],
 };
 
-/**
- * Texte du presse-papier → { key, day, fields } ; lève une Error lisible.
- * `day` est un jour PARTIEL, à passer à `mergeDays` : il ne remplit que les
- * champs vides, une saisie manuelle n'est jamais écrasée.
- * Une valeur hors bornes (0 kcal un jour sans repas, poids absurde) est
- * ignorée plutôt qu'importée.
- */
-export function parseHealthImport(text, today) {
-  const raw = extractJson(text);
-  const fromStages = sleepMinutesFromStages(raw?.sleepStages, raw?.sleepDurations);
-  if (fromStages !== null) raw.sleepMin = fromStages;
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
-    throw new Error('format inattendu');
-  }
+/** Un dictionnaire → { key, day, fields }, ou null sans valeur exploitable. */
+function readDay(raw, fallbackKey) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('format inattendu');
+  const key = typeof raw.date === 'string' && ISO_DAY.test(raw.date.trim()) ? raw.date.trim() : fallbackKey;
+  if (!key) return null;
 
-  const key = typeof raw.date === 'string' && ISO_DAY.test(raw.date.trim()) ? raw.date.trim() : today;
+  const sleepMin = sleepMinutesFromStages(raw.sleepStages, raw.sleepDurations) ?? parseSleepTotal(raw.sleepMin);
   const day = {};
   const fields = [];
   for (const [name, [path, [lo, hi], fmt]] of Object.entries(FIELDS)) {
-    const parsed = parseHealthNumber(raw[name]);
-    const n = parsed !== null && name === 'sleepMin' ? toSleepMinutes(parsed) : parsed;
+    const n = name === 'sleepMin' ? sleepMin : parseHealthNumber(raw[name]);
     if (n === null || n < lo || n > hi) continue;
     const [head, leaf] = path;
     if (leaf) day[head] = { ...(day[head] ?? {}), [leaf]: fmt(n) };
     else day[head] = fmt(n);
     fields.push(name);
   }
-  if (fields.length === 0) throw new Error('aucune valeur exploitable');
-  return { key, day, fields };
+  return fields.length > 0 ? { key, day, fields } : null;
 }
+
+/**
+ * Texte du presse-papier → [{ key, day, fields }], un par jour ; lève une
+ * Error lisible si aucun jour n'est exploitable.
+ *
+ * Le raccourci envoie un dictionnaire (aujourd'hui) ou plusieurs (aujourd'hui
+ * et hier, pour rattraper un soir oublié). Un dictionnaire sans date vaut pour
+ * aujourd'hui s'il est SEUL ; parmi plusieurs il est ignoré : le ranger au
+ * hasard écrirait les repas d'hier sur aujourd'hui.
+ *
+ * `day` est un jour PARTIEL, à passer à `applyHealthImport`. Une valeur hors
+ * bornes (0 kcal un jour sans repas, poids absurde) est ignorée.
+ */
+export function parseHealthImports(text, today) {
+  const raws = extractDays(text);
+  const days = raws.map((raw) => readDay(raw, raws.length === 1 ? today : null)).filter(Boolean);
+  if (days.length === 0) throw new Error('aucune valeur exploitable');
+  return days;
+}
+
+/** Premier jour du presse-papier — voir `parseHealthImports`. */
+export const parseHealthImport = (text, today) => parseHealthImports(text, today)[0];
 
 const isBlank = (v) => v === undefined || v === null || String(v).trim() === '';
 
@@ -175,4 +234,23 @@ export function applyHealthImport(existing, partial, base) {
   }
 
   return { day: { ...day, imported }, written, kept };
+}
+
+/**
+ * Applique tous les jours d'un import. Pur : rend les jours modifiés et le
+ * compte rendu, une ligne par jour.
+ * @returns {{ patch: Object, message: string }}
+ */
+export function applyHealthImports(days, imports, emptyDay) {
+  const patch = {};
+  const lines = imports.map(({ key, day: partial }) => {
+    const { day, written, kept } = applyHealthImport(patch[key] ?? days?.[key], partial, emptyDay());
+    patch[key] = day;
+    const date = `${key.slice(8, 10)}/${key.slice(5, 7)}`;
+    const done = written.length > 0
+      ? `${written.length} valeur(s) importée(s) ou mise(s) à jour`
+      : 'rien de nouveau';
+    return `${date} : ${done}${kept.length ? `, ${kept.length} saisie(s) manuelle(s) conservée(s)` : ''}`;
+  });
+  return { patch, message: lines.join(' · ') };
 }

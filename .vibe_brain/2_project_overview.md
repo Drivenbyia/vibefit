@@ -13,6 +13,11 @@ last_updated: 2026-12-04
 - **Lint : ESLint 9** — `npm run lint` (`eslint.config.js`, règles React du projet)
 - **CI : GitHub Actions** (`.github/workflows/ci.yml`) — `npm ci`, `npm run lint`, `npm test`, `npm run build` sur chaque PR et chaque push sur `main`, Node 20 comme Netlify
 
+### Session 2026-12-22 (suite) — Import Santé : rattrapage d'hier
+- L'import accepte plusieurs jours (un dictionnaire par jour) ; le raccourci
+  est à modifier par le développeur (boucle de 2 tours). L'ancien marche toujours.
+- Durée totale de sommeil lue sans troncature (« 7:42:10 » donnait 7 h 00).
+
 ### Session 2026-12-22 — Liens entre mesures, « Maintenant », saisie en une phrase
 - Aujourd'hui ouvre sur ce qu'il reste (kcal, protéines, exemple chiffré), puis
   un champ « une phrase » (tapée ou dictée, aperçu avant écriture).
